@@ -38,6 +38,25 @@
 
 ---
 
+## 📸 应用截图
+
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/home.jpg" width="220" alt="首页瀑布流"/><br/><sub><b>首页瀑布流</b></sub></td>
+    <td align="center"><img src="screenshots/warehouse.jpg" width="220" alt="仓库筛选与排序"/><br/><sub><b>仓库筛选与排序</b></sub></td>
+    <td align="center"><img src="screenshots/add-item.jpg" width="220" alt="添加物品与定位"/><br/><sub><b>添加物品与定位</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/templates.jpg" width="220" alt="快速添加模板"/><br/><sub><b>快速添加模板</b></sub></td>
+    <td align="center"><img src="screenshots/functions.jpg" width="220" alt="功能中心"/><br/><sub><b>功能中心</b></sub></td>
+    <td align="center"><img src="screenshots/profile.jpg" width="220" alt="个人与数据管理"/><br/><sub><b>个人与数据管理</b></sub></td>
+  </tr>
+</table>
+</div>
+
+---
+
 ## 🎬 功能演示
 
 ### 物品管理
@@ -382,25 +401,6 @@ SOFTWARE.
 - [Glide](https://github.com/bumptech/glide) - 高效的图片加载库
 - [AAChartCore-Kotlin](https://github.com/AAChartModel/AAChartCore-Kotlin) - 数据可视化图表库
 - [GitHub](https://github.com/) - 代码托管、Actions 打包和自动更新服务
-
----
-
-## 📸 应用截图
-
-<div align="center">
-<table>
-  <tr>
-    <td align="center"><img src="screenshots/home.jpg" width="220" alt="首页瀑布流"/><br/><sub><b>首页瀑布流</b></sub></td>
-    <td align="center"><img src="screenshots/warehouse.jpg" width="220" alt="仓库筛选与排序"/><br/><sub><b>仓库筛选与排序</b></sub></td>
-    <td align="center"><img src="screenshots/add-item.jpg" width="220" alt="添加物品与定位"/><br/><sub><b>添加物品与定位</b></sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="screenshots/templates.jpg" width="220" alt="快速添加模板"/><br/><sub><b>快速添加模板</b></sub></td>
-    <td align="center"><img src="screenshots/functions.jpg" width="220" alt="功能中心"/><br/><sub><b>功能中心</b></sub></td>
-    <td align="center"><img src="screenshots/profile.jpg" width="220" alt="个人与数据管理"/><br/><sub><b>个人与数据管理</b></sub></td>
-  </tr>
-</table>
-</div>
 
 ---
 
