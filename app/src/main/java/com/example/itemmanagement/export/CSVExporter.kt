@@ -15,8 +15,12 @@ import java.util.*
  */
 object CSVExporter {
     
-    private val dateFormat = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-    private val dateTimeFormat = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+    private val dateFormat = ThreadLocal.withInitial {
+        SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+    }
+    private val dateTimeFormat = ThreadLocal.withInitial {
+        SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+    }
     
     /**
      * 导出物品数据到CSV
@@ -221,13 +225,18 @@ object CSVExporter {
     // ==================== 辅助方法 ====================
     
     /**
-     * 转义CSV字段（处理逗号、引号、换行符）
+     * 转义CSV字段（处理逗号、引号、换行符与公式注入）
      */
     private fun escapeCsvField(field: String): String {
-        return if (field.contains(",") || field.contains("\"") || field.contains("\n")) {
-            "\"${field.replace("\"", "\"\"")}\"" 
+        val safeField = if (field.isNotEmpty() && field[0] in charArrayOf('=', '+', '-', '@')) {
+            "'$field"
         } else {
             field
+        }
+        return if (safeField.contains(",") || safeField.contains("\"") || safeField.contains("\n") || safeField.contains("\r")) {
+            "\"${safeField.replace("\"", "\"\"")}\""
+        } else {
+            safeField
         }
     }
     
@@ -235,14 +244,14 @@ object CSVExporter {
      * 格式化日期
      */
     private fun formatDate(date: Date?): String {
-        return date?.let { dateFormat.format(it) } ?: ""
+        return date?.let { dateFormat.get()?.format(it) } ?: ""
     }
     
     /**
      * 格式化日期时间
      */
     private fun formatDateTime(date: Date?): String {
-        return date?.let { dateTimeFormat.format(it) } ?: ""
+        return date?.let { dateTimeFormat.get()?.format(it) } ?: ""
     }
     
     /**

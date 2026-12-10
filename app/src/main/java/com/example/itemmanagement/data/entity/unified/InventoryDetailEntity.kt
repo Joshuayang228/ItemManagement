@@ -72,6 +72,7 @@ data class InventoryDetailEntity(
     val priceUnit: String? = null,              // 价格单位
     val totalPrice: Double? = null,             // 总价
     val totalPriceUnit: String? = null,         // 总价单位
+    val isTotalPriceUserInput: Boolean = false, // 总价是否由用户手动输入
     
     // === 购买信息 ===
     val purchaseChannel: String? = null,        // 购买渠道

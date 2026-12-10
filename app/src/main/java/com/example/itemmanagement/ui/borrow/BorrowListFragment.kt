@@ -34,7 +34,7 @@ class BorrowListFragment : Fragment() {
     private val viewModel: BorrowListViewModel by viewModels {
         BorrowListViewModelFactory(
             (requireActivity().application as ItemManagementApplication).borrowRepository,
-            requireContext()
+            requireContext().applicationContext
         )
     }
     

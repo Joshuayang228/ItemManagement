@@ -10,6 +10,7 @@ import androidx.core.content.ContextCompat
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.itemmanagement.ItemManagementApplication
 import com.example.itemmanagement.R
@@ -292,28 +293,19 @@ class WarehouseFragment : Fragment() {
     }
 
     private fun observeItems() {
-        android.util.Log.d("WarehouseFragment", "📱 WarehouseFragment开始观察仓库物品StateFlow")
-        
-        // 使用viewLifecycleOwner.lifecycleScope观察StateFlow，确保在View销毁时自动取消
+        // 使用 repeatOnLifecycle(STARTED) 收集 StateFlow，退后台时自动停止收集
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.warehouseItems.collectLatest { items ->
-                android.util.Log.d("WarehouseFragment", "📱 WarehouseFragment收到StateFlow数据更新：${items.size}个物品")
-                items.forEachIndexed { index, item ->
-                    android.util.Log.d("WarehouseFragment", "  [$index] Fragment收到: name='${item.name}', locationArea='${item.locationArea}', tagsList='${item.tagsList}', rating=${item.rating}")
-                }
-                
-                if (items.isEmpty()) {
-                    android.util.Log.d("WarehouseFragment", "📱 显示空视图")
-                    binding.emptyView.visibility = View.VISIBLE
-                    binding.recyclerView.visibility = View.GONE
-                } else {
-                    android.util.Log.d("WarehouseFragment", "📱 显示RecyclerView，准备提交数据到Adapter")
-                    binding.emptyView.visibility = View.GONE
-                    binding.recyclerView.visibility = View.VISIBLE
-                    adapter.submitList(items) {
-                        android.util.Log.d("WarehouseFragment", "✅ Adapter数据提交完成，滚动到顶部")
-                        // 在列表更新完成后滚动到顶部
-                        binding.recyclerView.scrollToPosition(0)
+            viewLifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                viewModel.warehouseItems.collectLatest { items ->
+                    if (items.isEmpty()) {
+                        binding.emptyView.visibility = View.VISIBLE
+                        binding.recyclerView.visibility = View.GONE
+                    } else {
+                        binding.emptyView.visibility = View.GONE
+                        binding.recyclerView.visibility = View.VISIBLE
+                        adapter.submitList(items) {
+                            _binding?.recyclerView?.scrollToPosition(0)
+                        }
                     }
                 }
             }
@@ -322,9 +314,11 @@ class WarehouseFragment : Fragment() {
     
     private fun observeFilterState() {
         viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.filterState.collectLatest { filterState ->
-                updateFilterChips(filterState)
-                updateSortButtonsState(filterState)
+            viewLifecycleOwner.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                viewModel.filterState.collectLatest { filterState ->
+                    updateFilterChips(filterState)
+                    updateSortButtonsState(filterState)
+                }
             }
         }
     }

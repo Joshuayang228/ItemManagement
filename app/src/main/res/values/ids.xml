@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 地点字段相关 ID -->
+    <item name="editTextLocation" type="id" />
+    <item name="btnGetLocation" type="id" />
+    <item name="mapPickerButton" type="id" />
+    <item name="locationButton" type="id" />
+</resources>
+
+

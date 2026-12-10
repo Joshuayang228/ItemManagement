@@ -146,16 +146,22 @@ class ShoppingListManagementViewModel(
     }
     
     /**
-     * 根据ID获取购物清单（同步方法）
+     * 根据ID获取购物清单（挂起方法，不阻塞主线程）
+     */
+    suspend fun getShoppingListByIdSuspend(id: Long): ShoppingListEntity? {
+        return try {
+            repository.getShoppingListById(id)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        }
+    }
+
+    /**
+     * 根据ID获取购物清单（优先从已加载列表查找，避免 runBlocking）
      */
     fun getShoppingListById(id: Long): ShoppingListEntity? {
-        return kotlinx.coroutines.runBlocking {
-            try {
-                repository.getShoppingListById(id)
-            } catch (e: Exception) {
-                null
-            }
-        }
+        return activeShoppingLists.value?.find { it.id == id }
     }
     
     /**

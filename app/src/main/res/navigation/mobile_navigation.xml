@@ -3,14 +3,6 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/mobile_navigation"
     app:startDestination="@+id/navigation_home">
-    
-    <!-- Material 3 默认转场动画配置 -->
-    <action
-        android:id="@+id/action_global_with_animation"
-        app:enterAnim="@anim/fragment_slide_in_right"
-        app:exitAnim="@anim/fragment_slide_out_left"
-        app:popEnterAnim="@anim/fragment_slide_in_left"
-        app:popExitAnim="@anim/fragment_slide_out_right" />
 
     <fragment
         android:id="@+id/navigation_home"
@@ -44,15 +36,15 @@
             app:destination="@id/navigation_item_detail"
             app:enterAnim="@anim/material3_container_transform_enter"
             app:exitAnim="@anim/material3_container_transform_exit"
-            app:popEnterAnim="@anim/material3_container_transform_exit"
-            app:popExitAnim="@anim/material3_container_transform_enter" />
+            app:popEnterAnim="@anim/material3_container_transform_enter"
+            app:popExitAnim="@anim/material3_container_transform_exit" />
         <action
             android:id="@+id/action_navigation_warehouse_to_editItemFragment"
             app:destination="@id/editItemFragment"
             app:enterAnim="@anim/material3_container_transform_enter"
             app:exitAnim="@anim/material3_container_transform_exit"
-            app:popEnterAnim="@anim/material3_container_transform_exit"
-            app:popExitAnim="@anim/material3_container_transform_enter" />
+            app:popEnterAnim="@anim/material3_container_transform_enter"
+            app:popExitAnim="@anim/material3_container_transform_exit" />
     </fragment>
 
     <fragment

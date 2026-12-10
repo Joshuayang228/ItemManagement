@@ -1,5 +1,6 @@
 package com.example.itemmanagement.data.repository
 
+import kotlinx.coroutines.flow.flowOn
 import com.example.itemmanagement.data.AppDatabase
 import com.example.itemmanagement.data.dao.LocationDao
 import com.example.itemmanagement.data.dao.TagDao
@@ -43,6 +44,7 @@ import kotlinx.coroutines.runBlocking
 import java.util.Date
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.example.itemmanagement.utils.resolveTotalPrice
 
 /**
  * 统一物品管理Repository
@@ -294,11 +296,27 @@ class UnifiedItemRepository(
             // 2. 从购物详情复制到库存详情
             val shoppingDetail = shoppingDetailDao.getByItemId(itemId)
             if (shoppingDetail != null) {
+                val price = shoppingDetail.actualPrice ?: shoppingDetail.estimatedPrice
+                val priceUnit = shoppingDetail.actualPriceUnit ?: shoppingDetail.estimatedPriceUnit
+                val totalPriceResult = resolveTotalPrice(
+                    userTotalPrice = shoppingDetail.totalPrice,
+                    userTotalPriceUnit = shoppingDetail.totalPriceUnit,
+                    price = price,
+                    priceUnit = priceUnit,
+                    quantity = shoppingDetail.quantity
+                )
+
                 inventoryDetailDao.insert(InventoryDetailEntity(
                     itemId = itemId,
                     quantity = shoppingDetail.quantity,
                     unit = shoppingDetail.quantityUnit,
-                    price = shoppingDetail.actualPrice,
+                    price = price,
+                    priceUnit = priceUnit ?: "元",
+                    purchaseChannel = shoppingDetail.purchaseChannel,
+                    storeName = shoppingDetail.storeName,
+                    totalPrice = totalPriceResult.totalPrice,
+                    totalPriceUnit = totalPriceResult.totalPriceUnit,
+                    isTotalPriceUserInput = totalPriceResult.isUserInput,
                     purchaseDate = shoppingDetail.purchaseDate,
                     status = ItemStatus.IN_STOCK
                 ))
@@ -322,7 +340,8 @@ class UnifiedItemRepository(
                 itemId = itemId,
                 stateType = ItemStateType.DELETED,
                 isActive = true,
-                metadata = reason, // 将原因存储在metadata中
+                notes = reason,
+                metadata = reason,
                 activatedDate = Date()
             ))
             
@@ -426,11 +445,10 @@ class UnifiedItemRepository(
      */
     fun getAllItems(): Flow<List<Item>> {
         return inventoryDetailDao.getAllDetails().map { inventoryItems ->
-            // 获取所有激活的库存状态
-            val activeInventoryStates = runBlocking {
-                itemStateDao.getActiveStatesByType(ItemStateType.INVENTORY).first()
-            }
+            // 获取所有激活的库存状态（Flow.map 本身已是 suspend 上下文，无需 runBlocking）
+            val activeInventoryStates = itemStateDao.getActiveStatesByType(ItemStateType.INVENTORY).first()
             val activeItemIds = activeInventoryStates.map { it.itemId }.toSet()
+            val locationCache = mutableMapOf<Long, com.example.itemmanagement.data.model.Location?>()
             
             inventoryItems.mapNotNull { inventoryDetail ->
                 // 只处理激活的库存物品
@@ -440,19 +458,17 @@ class UnifiedItemRepository(
                 
                 unifiedItemDao.getById(inventoryDetail.itemId)?.let { unifiedItem ->
                     // 查询照片信息
-                    val photos = runBlocking {
-                        photoDao.getPhotosByItemId(unifiedItem.id).map { photoEntity ->
-                            com.example.itemmanagement.data.model.Photo(
-                                id = photoEntity.id,
-                                uri = photoEntity.uri,
-                                isMain = photoEntity.isMain
-                            )
-                        }
+                    val photos = photoDao.getPhotosByItemId(unifiedItem.id).map { photoEntity ->
+                        com.example.itemmanagement.data.model.Photo(
+                            id = photoEntity.id,
+                            uri = photoEntity.uri,
+                            isMain = photoEntity.isMain
+                        )
                     }
                     
-                    // 查询位置信息 (为算法提供完整数据)
-                    val location = runBlocking {
-                        inventoryDetail.locationId?.let { locationId ->
+                    // 查询位置信息（复用当前批次缓存避免重复查库）
+                    val location = inventoryDetail.locationId?.let { locationId ->
+                        locationCache.getOrPut(locationId) {
                             locationDao.getById(locationId)?.let { locationEntity ->
                                 com.example.itemmanagement.data.model.Location(
                                     id = locationEntity.id,
@@ -465,14 +481,12 @@ class UnifiedItemRepository(
                     }
                     
                     // 查询标签信息 (为算法提供完整数据)
-                    val tags = runBlocking {
-                        tagDao.getTagsByItemId(unifiedItem.id).map { tagEntity ->
-                            com.example.itemmanagement.data.model.Tag(
-                                id = tagEntity.id,
-                                name = tagEntity.name,
-                                color = tagEntity.color
-                            )
-                        }
+                    val tags = tagDao.getTagsByItemId(unifiedItem.id).map { tagEntity ->
+                        com.example.itemmanagement.data.model.Tag(
+                            id = tagEntity.id,
+                            name = tagEntity.name,
+                            color = tagEntity.color
+                        )
                     }
                     
                     Item(
@@ -480,6 +494,7 @@ class UnifiedItemRepository(
                         name = unifiedItem.name,
                         quantity = inventoryDetail.quantity,
                         unit = inventoryDetail.unit,
+                        isQuantityUserInput = inventoryDetail.isQuantityUserInput,
                         location = location, // ✅ 现在查询真实的位置数据 (算法使用，UI不显示)
                         category = unifiedItem.category,
                         addDate = unifiedItem.createdDate,
@@ -503,6 +518,7 @@ class UnifiedItemRepository(
                         rating = unifiedItem.rating, // 从UnifiedItemEntity读取
                         totalPrice = inventoryDetail.totalPrice,
                         totalPriceUnit = inventoryDetail.totalPriceUnit,
+                        isTotalPriceUserInput = inventoryDetail.isTotalPriceUserInput,
                         purchaseDate = inventoryDetail.purchaseDate,
                         shelfLife = inventoryDetail.shelfLife,
                         // warrantyPeriod 和 warrantyEndDate 已移至 WarrantyEntity
@@ -518,7 +534,7 @@ class UnifiedItemRepository(
                     )
                 }
             }
-        }
+        }.flowOn(kotlinx.coroutines.Dispatchers.IO)
     }
 
     /**
@@ -564,44 +580,32 @@ class UnifiedItemRepository(
         }
         android.util.Log.d("UnifiedItemRepository", "标签数量: ${tags.size}")
         
-        // ✅ 检查借出状态
-        android.util.Log.d("UnifiedItemRepository", "━━━━━ 开始检查借出状态 ━━━━━")
-        android.util.Log.d("UnifiedItemRepository", "正在查询itemId=$itemId 的借出记录...")
-        val borrowRecords = borrowDao.getAll()
-        android.util.Log.d("UnifiedItemRepository", "数据库中总共有 ${borrowRecords.size} 条借出记录")
-        
-        // 打印所有借出记录
-        borrowRecords.forEachIndexed { index, record ->
-            android.util.Log.d("UnifiedItemRepository", "  借出记录[$index]: itemId=${record.itemId}, borrower=${record.borrowerName}, status=${record.status}")
-        }
-        
-        // 查找当前物品的未归还记录
-        val currentBorrow = borrowRecords.find { 
-            it.itemId == itemId && 
-            (it.status == BorrowStatus.BORROWED || it.status == BorrowStatus.OVERDUE)
-        }
-        
+        // ✅ 按 itemId 精准查询未归还借出记录（避免全表扫描 borrows）
+        val currentBorrow = borrowDao.getActiveBorrowByItemId(itemId)
         val itemStatus = if (currentBorrow != null) {
-            android.util.Log.d("UnifiedItemRepository", "✅ 找到未归还记录！")
-            android.util.Log.d("UnifiedItemRepository", "  - 借给: ${currentBorrow.borrowerName}")
-            android.util.Log.d("UnifiedItemRepository", "  - 状态: ${currentBorrow.status}")
-            android.util.Log.d("UnifiedItemRepository", "  - 预计归还: ${java.util.Date(currentBorrow.expectedReturnDate)}")
-            android.util.Log.d("UnifiedItemRepository", "  → 设置物品状态为: BORROWED")
             ItemStatus.BORROWED
         } else {
-            android.util.Log.d("UnifiedItemRepository", "❌ 未找到未归还的借出记录")
-            val fallbackStatus = inventoryDetail?.status ?: ItemStatus.IN_STOCK
-            android.util.Log.d("UnifiedItemRepository", "  → 使用库存状态: $fallbackStatus")
-            fallbackStatus
+            inventoryDetail?.status ?: ItemStatus.IN_STOCK
         }
-        android.util.Log.d("UnifiedItemRepository", "━━━━━ 最终物品状态: $itemStatus ━━━━━")
+
+        val location = inventoryDetail?.locationId?.let { locationId ->
+            locationDao.getById(locationId)?.let { locationEntity ->
+                com.example.itemmanagement.data.model.Location(
+                    id = locationEntity.id,
+                    area = locationEntity.area,
+                    container = locationEntity.container,
+                    sublocation = locationEntity.sublocation
+                )
+            }
+        }
         
         return Item(
             id = unifiedItem.id,
             name = unifiedItem.name,
             quantity = inventoryDetail?.quantity ?: shoppingDetail?.quantity ?: 0.0,
             unit = inventoryDetail?.unit ?: shoppingDetail?.quantityUnit ?: "",
-            location = null, // 需要额外查询LocationEntity
+            isQuantityUserInput = inventoryDetail?.isQuantityUserInput ?: false,
+            location = location,
             category = unifiedItem.category,
             addDate = unifiedItem.createdDate,
             productionDate = inventoryDetail?.productionDate,
@@ -624,6 +628,7 @@ class UnifiedItemRepository(
             rating = unifiedItem.rating, // 从UnifiedItemEntity读取
             totalPrice = inventoryDetail?.totalPrice,
             totalPriceUnit = inventoryDetail?.totalPriceUnit,
+            isTotalPriceUserInput = inventoryDetail?.isTotalPriceUserInput ?: false,
             purchaseDate = inventoryDetail?.purchaseDate,
             shelfLife = inventoryDetail?.shelfLife,
             // warrantyPeriod 和 warrantyEndDate 已移至 WarrantyEntity
@@ -1166,7 +1171,13 @@ class UnifiedItemRepository(
             
             // 1. 计算核心统计指标
             val totalItems = activeItems.size
-            val totalValue = activeDetails.sumOf { it.price ?: 0.0 }
+            fun resolveDetailValue(detail: InventoryDetailEntity): Double {
+                return detail.totalPrice
+                    ?: detail.price?.let { unitPrice -> unitPrice * detail.quantity }
+                    ?: 0.0
+            }
+
+            val totalValue = activeDetails.sumOf { resolveDetailValue(it) }
             
             // 分类数量
             val categoriesCount = activeItems.map { it.category }.filter { !it.isNullOrBlank() }.distinct().size
@@ -1174,12 +1185,13 @@ class UnifiedItemRepository(
             // 位置数量（从 InventoryDetail 的 locationId 统计）
             val locationIds = activeDetails.mapNotNull { it.locationId }.distinct()
             val locationsCount = locationIds.size
+            val detailsByItemId = activeDetails.associateBy { it.itemId }
             
-            // 标签数量
-            val allTags = activeItems.flatMap { item ->
-                runBlocking { tagDao.getTagsByItemId(item.id) }
+            // 标签数量（suspend 直接调用，结果复用给下方标签分析，避免重复查库和 runBlocking）
+            val tagsByItemId = activeItems.associate { item ->
+                item.id to tagDao.getTagsByItemId(item.id)
             }
-            val tagsCount = allTags.distinctBy { it.id }.size
+            val tagsCount = tagsByItemId.values.flatten().distinctBy { it.id }.size
             
             // 即将过期的物品（30天内）
             val now = java.util.Calendar.getInstance()
@@ -1237,8 +1249,8 @@ class UnifiedItemRepository(
             val categoryMap = mutableMapOf<String, Pair<Int, Double>>()
             activeItems.forEach { item ->
                 val category = item.category ?: "未分类"
-                val detail = activeDetails.find { it.itemId == item.id }
-                val value = detail?.price ?: 0.0
+                val detail = detailsByItemId[item.id]
+                val value = detail?.let { resolveDetailValue(it) } ?: 0.0
                 
                 val (count, totalVal) = categoryMap[category] ?: (0 to 0.0)
                 categoryMap[category] = (count + 1) to (totalVal + value)
@@ -1249,12 +1261,13 @@ class UnifiedItemRepository(
             
             android.util.Log.d("AnalysisData", "📂 分类分析: ${categoryAnalysis.size}个分类")
             
-            // 3. 位置分析
+            // 3. 位置分析（按去重后的 locationIds 缓存，消除重复查库和 runBlocking）
+            val locationEntityMap = locationIds.associateWith { id -> locationDao.getById(id) }
             val locationMap = mutableMapOf<String, Pair<Int, Double>>()
             activeDetails.forEach { detail ->
-                val locationEntity = detail.locationId?.let { runBlocking { locationDao.getById(it) } }
+                val locationEntity = detail.locationId?.let { locationEntityMap[it] }
                 val locationStr = locationEntity?.let { "${it.area}-${it.container}" } ?: "未设置位置"
-                val value = detail.price ?: 0.0
+                val value = resolveDetailValue(detail)
                 
                 val (count, totalVal) = locationMap[locationStr] ?: (0 to 0.0)
                 locationMap[locationStr] = (count + 1) to (totalVal + value)
@@ -1268,9 +1281,9 @@ class UnifiedItemRepository(
             // 4. 标签分析
             val tagMap = mutableMapOf<String, Pair<Int, Double>>()
             activeItems.forEach { item ->
-                val tags = runBlocking { tagDao.getTagsByItemId(item.id) }
-                val detail = activeDetails.find { it.itemId == item.id }
-                val value = detail?.price ?: 0.0
+                val tags = tagsByItemId[item.id].orEmpty()
+                val detail = detailsByItemId[item.id]
+                val value = detail?.let { resolveDetailValue(it) } ?: 0.0
                 
                 tags.forEach { tag ->
                     val (count, totalVal) = tagMap[tag.name] ?: (0 to 0.0)
@@ -1289,8 +1302,8 @@ class UnifiedItemRepository(
             
             activeItems.forEach { item ->
                 val month = item.createdDate?.let { monthFormat.format(it) } ?: "未知"
-                val detail = activeDetails.find { it.itemId == item.id }
-                val value = detail?.price ?: 0.0
+                val detail = detailsByItemId[item.id]
+                val value = detail?.let { resolveDetailValue(it) } ?: 0.0
                 
                 val (count, totalVal) = monthMap[month] ?: (0 to 0.0)
                 monthMap[month] = (count + 1) to (totalVal + value)
@@ -1312,6 +1325,7 @@ class UnifiedItemRepository(
             )
             
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             android.util.Log.e("AnalysisData", "❌ 获取万物分析数据失败", e)
             // 返回空数据而不是抛出异常
             return com.example.itemmanagement.data.model.InventoryAnalysisData(

@@ -14,6 +14,7 @@ import com.example.itemmanagement.data.repository.PriceStatistics
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.map
 import java.util.Date
+import com.example.itemmanagement.utils.resolveTotalPrice
 
 /**
  * 购物物品详情ViewModel
@@ -152,13 +153,26 @@ class ShoppingItemDetailViewModel(
         
         viewModelScope.launch {
             try {
+                val price = shoppingDetail.actualPrice ?: shoppingDetail.estimatedPrice
+                val priceUnit = shoppingDetail.actualPriceUnit ?: shoppingDetail.estimatedPriceUnit
+                val totalPriceResult = resolveTotalPrice(
+                    userTotalPrice = shoppingDetail.totalPrice,
+                    userTotalPriceUnit = shoppingDetail.totalPriceUnit,
+                    price = price,
+                    priceUnit = priceUnit,
+                    quantity = shoppingDetail.quantity
+                )
+
                 // 创建库存详情
                 val inventoryDetail = InventoryDetailEntity(
                     itemId = itemId,
                     quantity = shoppingDetail.quantity,
                     unit = shoppingDetail.quantityUnit,
-                    price = shoppingDetail.actualPrice ?: shoppingDetail.estimatedPrice,
-                    priceUnit = shoppingDetail.actualPriceUnit ?: shoppingDetail.estimatedPriceUnit ?: "CNY",
+                    price = price,
+                    priceUnit = priceUnit ?: "元",
+                    totalPrice = totalPriceResult.totalPrice,
+                    totalPriceUnit = totalPriceResult.totalPriceUnit,
+                    isTotalPriceUserInput = totalPriceResult.isUserInput,
                     purchaseDate = Date(),
                     storeName = shoppingDetail.storeName,
                     locationId = null,

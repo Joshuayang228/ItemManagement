@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.itemmanagement.ItemManagementApplication
@@ -21,7 +22,7 @@ import com.example.itemmanagement.utils.SnackbarHelper
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.launch
 import java.util.Date
 
 /**
@@ -46,6 +47,7 @@ class ShoppingListManagementM3Fragment : Fragment() {
     }
     
     private lateinit var adapter: ShoppingListManagementAdapter
+    private val progressCache = mutableMapOf<Long, ShoppingListProgress>()
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -90,13 +92,7 @@ class ShoppingListManagementM3Fragment : Fragment() {
                 viewModel.completeShoppingList(shoppingList.id)
             },
             getProgressData = { listId ->
-                // 从ViewModel获取进度数据
-                runBlocking {
-                    val totalItems = viewModel.getShoppingItemsCount(listId)
-                    val completedItems = viewModel.getPurchasedItemsCount(listId)
-                    val progress = if (totalItems > 0) (completedItems * 100 / totalItems) else 0
-                    ShoppingListProgress(totalItems, completedItems, progress)
-                }
+                progressCache[listId] ?: ShoppingListProgress(0, 0, 0)
             }
         )
         
@@ -133,8 +129,6 @@ class ShoppingListManagementM3Fragment : Fragment() {
     private fun observeViewModel() {
         // 观察购物清单列表
         viewModel.activeShoppingLists.observe(viewLifecycleOwner) { lists ->
-            adapter.submitList(lists)
-            
             // 更新空状态
             if (lists.isEmpty()) {
                 binding.recyclerView.visibility = View.GONE
@@ -142,6 +136,23 @@ class ShoppingListManagementM3Fragment : Fragment() {
             } else {
                 binding.recyclerView.visibility = View.VISIBLE
                 binding.emptyView.visibility = View.GONE
+            }
+
+            // 异步预加载各清单进度，避免在 RecyclerView 绑定时主线程 runBlocking 查库
+            viewLifecycleOwner.lifecycleScope.launch {
+                val updatedProgress = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    lists.associate { list ->
+                        val totalItems = viewModel.getShoppingItemsCount(list.id)
+                        val completedItems = viewModel.getPurchasedItemsCount(list.id)
+                        val progress = if (totalItems > 0) (completedItems * 100 / totalItems) else 0
+                        list.id to ShoppingListProgress(totalItems, completedItems, progress)
+                    }
+                }
+                progressCache.clear()
+                progressCache.putAll(updatedProgress)
+                adapter.submitList(lists) {
+                    adapter.notifyDataSetChanged()
+                }
             }
         }
         
@@ -172,11 +183,14 @@ class ShoppingListManagementM3Fragment : Fragment() {
         // 观察导航事件
         viewModel.navigateToListDetail.observe(viewLifecycleOwner) { listId ->
             if (listId != null) {
-                viewModel.getShoppingListById(listId)?.let { list ->
-                    navigateToListDetail(listId, list.name)
-                }
-                // 🔧 清除导航状态，防止返回时自动重新导航
                 viewModel.navigateToListDetailComplete()
+                viewLifecycleOwner.lifecycleScope.launch {
+                    val list = viewModel.getShoppingListById(listId)
+                        ?: viewModel.getShoppingListByIdSuspend(listId)
+                    if (isAdded && list != null) {
+                        navigateToListDetail(listId, list.name)
+                    }
+                }
             }
         }
     }

@@ -286,10 +286,13 @@ class HomeFragment : Fragment() {
     }
     
     /**
-     * 插入测试数据（临时功能）
+     * 插入测试数据（仅 Debug 模式可用）
      * 长按悬浮按钮触发
      */
     private fun insertTestData() {
+        if (!com.example.itemmanagement.BuildConfig.DEBUG) {
+            return
+        }
         val options = arrayOf(
             "仅生成库存测试数据",
             "生成组合测试数据"
@@ -308,16 +311,25 @@ class HomeFragment : Fragment() {
     }
     
     /**
-     * 插入库存测试数据
+     * 插入库存测试数据（仅 Debug 模式可用）
      */
     private fun insertInventoryTestData() {
-        SnackbarHelper.show(requireView(), "正在生成库存测试数据...")
+        if (!com.example.itemmanagement.BuildConfig.DEBUG) {
+            return
+        }
+        view?.let { SnackbarHelper.show(it, "正在生成库存测试数据...") }
         
-        TestDataInserter.insertTestData(requireContext()) { success, message ->
-            SnackbarHelper.showError(requireView(), message)
+        TestDataInserter.insertTestData(requireContext().applicationContext) { success, message ->
+            val currentView = view
+            if (!isAdded || currentView == null) {
+                return@insertTestData
+            }
             if (success) {
+                SnackbarHelper.showSuccess(currentView, message)
                 // 刷新数据显示
                 viewModel.refreshData()
+            } else {
+                SnackbarHelper.showError(currentView, message)
             }
         }
     }

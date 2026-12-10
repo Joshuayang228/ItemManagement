@@ -71,6 +71,12 @@ interface BorrowDao {
      */
     @Query("SELECT * FROM borrows WHERE itemId = :itemId ORDER BY borrowDate DESC")
     fun getByItemIdFlow(itemId: Long): Flow<List<BorrowEntity>>
+
+    /**
+     * 根据物品ID查询当前未归还（借出中/已逾期）的记录
+     */
+    @Query("SELECT * FROM borrows WHERE itemId = :itemId AND status IN ('BORROWED', 'OVERDUE') ORDER BY borrowDate DESC LIMIT 1")
+    suspend fun getActiveBorrowByItemId(itemId: Long): BorrowEntity?
     
     /**
      * 获取当前未归还的记录（BORROWED状态）

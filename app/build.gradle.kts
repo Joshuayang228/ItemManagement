@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -5,6 +7,19 @@ plugins {
     alias(libs.plugins.navigation.safeargs)
     id("kotlin-parcelize")
     id("com.google.devtools.ksp")  // 重新启用KSP
+}
+
+val localProps = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) {
+        file.inputStream().use { load(it) }
+    }
+}
+
+fun getSecretProperty(key: String, defaultValue: String = ""): String {
+    return localProps.getProperty(key)
+        ?: System.getenv(key)
+        ?: defaultValue
 }
 
 android {
@@ -25,23 +40,34 @@ android {
             arg("room.schemaLocation", "$projectDir/schemas")
         }
         
-        // 高德地图 API Key - Debug 版本（临时使用，等你申请新 Key 后替换）
-        manifestPlaceholders["AMAP_KEY"] = "261b800a2472bcff727928a42854dd32"
+        // 高德地图 API Key 从 local.properties 或环境变量读取
+        manifestPlaceholders["AMAP_KEY"] = getSecretProperty("AMAP_KEY_DEBUG")
     }
 
+    val releaseStorePath = getSecretProperty("RELEASE_STORE_FILE", "keystore/release-key.jks")
+    val releaseStorePassword = getSecretProperty("RELEASE_STORE_PASSWORD")
+    val releaseKeyAlias = getSecretProperty("RELEASE_KEY_ALIAS")
+    val releaseKeyPassword = getSecretProperty("RELEASE_KEY_PASSWORD")
+    val hasReleaseSigning = releaseStorePassword.isNotBlank() &&
+        releaseKeyAlias.isNotBlank() &&
+        releaseKeyPassword.isNotBlank() &&
+        rootProject.file(releaseStorePath).exists()
+
     signingConfigs {
-        create("release") {
-            storeFile = file("${rootProject.projectDir}/keystore/release-key.jks")
-            storePassword = "jiwanwu2024"
-            keyAlias = "jiwanwu-key"
-            keyPassword = "jiwanwu2024"
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = rootProject.file(releaseStorePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
         }
     }
 
     buildTypes {
         debug {
-            // Debug 版本使用调试 Key（只绑定 debug.keystore 的 SHA1）
-            manifestPlaceholders["AMAP_KEY"] = "261b800a2472bcff727928a42854dd32"
+            // Debug 版本使用调试 Key（从 local.properties / 环境变量读取）
+            manifestPlaceholders["AMAP_KEY"] = getSecretProperty("AMAP_KEY_DEBUG")
         }
         
         release {
@@ -51,11 +77,15 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             
-            // Release 版本使用发布 Key（只绑定 release-key.jks 的 SHA1）
-            // 等你申请新 Key 后替换这里
-            manifestPlaceholders["AMAP_KEY"] = "261b800a2472bcff727928a42854dd32"
+            // Release 版本使用发布 Key（从 local.properties / 环境变量读取）
+            manifestPlaceholders["AMAP_KEY"] = getSecretProperty(
+                "AMAP_KEY_RELEASE",
+                getSecretProperty("AMAP_KEY_DEBUG")
+            )
         }
     }
     compileOptions {
@@ -111,6 +141,9 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.room.ktx)
     ksp(libs.room.compiler)  // 重新启用KSP用于Room
+
+    // WorkManager 后台提醒调度
+    implementation("androidx.work:work-runtime-ktx:2.9.0")
 
     // Glide图片加载
     implementation(libs.glide)

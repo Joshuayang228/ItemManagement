@@ -14,6 +14,7 @@ import com.example.itemmanagement.data.model.Item
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import java.util.Date
+import com.example.itemmanagement.utils.resolveTotalPrice
 
 /**
  * 购物清单ViewModel
@@ -152,13 +153,26 @@ class ShoppingListViewModel(
                     return@launch
                 }
                 
+                val price = shoppingDetail.actualPrice ?: shoppingDetail.estimatedPrice
+                val priceUnit = shoppingDetail.actualPriceUnit ?: shoppingDetail.estimatedPriceUnit
+                val totalPriceResult = resolveTotalPrice(
+                    userTotalPrice = shoppingDetail.totalPrice,
+                    userTotalPriceUnit = shoppingDetail.totalPriceUnit,
+                    price = price,
+                    priceUnit = priceUnit,
+                    quantity = shoppingDetail.quantity
+                )
+
                 // 创建库存详情（从购物详情转换）
                 val inventoryDetail = InventoryDetailEntity(
                     itemId = item.id,
                     quantity = shoppingDetail.quantity,
                     unit = shoppingDetail.quantityUnit,
-                    price = shoppingDetail.actualPrice ?: shoppingDetail.estimatedPrice,
-                    priceUnit = shoppingDetail.actualPriceUnit ?: shoppingDetail.estimatedPriceUnit,
+                    price = price,
+                    priceUnit = priceUnit ?: "元",
+                    totalPrice = totalPriceResult.totalPrice,
+                    totalPriceUnit = totalPriceResult.totalPriceUnit,
+                    isTotalPriceUserInput = totalPriceResult.isUserInput,
                     purchaseDate = shoppingDetail.purchaseDate ?: Date(),
                     status = ItemStatus.IN_STOCK,
                     openStatus = OpenStatus.UNOPENED,
@@ -199,6 +213,14 @@ class ShoppingListViewModel(
                 error = "购物详情数据缺失"
             )
             
+            val totalPriceResult = resolveTotalPrice(
+                userTotalPrice = null,
+                userTotalPriceUnit = null,
+                price = transferData.price,
+                priceUnit = transferData.priceUnit,
+                quantity = transferData.quantity
+            )
+
             // 创建库存详情记录
             val inventoryDetail = InventoryDetailEntity(
                 itemId = item.id,
@@ -206,7 +228,10 @@ class ShoppingListViewModel(
                 unit = transferData.unit,
                 locationId = transferData.locationId,
                 price = transferData.price,
-                priceUnit = transferData.priceUnit,
+                priceUnit = transferData.priceUnit ?: "元",
+                totalPrice = totalPriceResult.totalPrice,
+                totalPriceUnit = totalPriceResult.totalPriceUnit,
+                isTotalPriceUserInput = totalPriceResult.isUserInput,
                 status = transferData.status ?: ItemStatus.IN_STOCK,
                 productionDate = transferData.productionDate,
                 expirationDate = transferData.expirationDate,

@@ -100,8 +100,8 @@ class TransferToInventoryFragment : BottomSheetDialogFragment() {
         itemId = arguments?.getLong(ARG_ITEM_ID) ?: -1L
         if (itemId == -1L) {
             android.util.Log.e("TransferToInventory", "未接收到有效的物品ID")
-            SnackbarHelper.showError(requireView(), "物品信息加载失败")
-            dismiss()
+            android.widget.Toast.makeText(requireContext(), "物品信息加载失败", android.widget.Toast.LENGTH_SHORT).show()
+            dismissAllowingStateLoss()
             return
         }
 
@@ -511,26 +511,31 @@ class TransferToInventoryFragment : BottomSheetDialogFragment() {
             }
 
             if (navController != null) {
+                val navView = activity?.findViewById<View>(com.example.itemmanagement.R.id.nav_view)
+                val targetItemId = itemId
+                val targetItemName = viewModel.getFieldValue("名称")?.toString() ?: ""
+
                 // ⭐ 修复：在导航前先确保导航栏隐藏
-                activity?.findViewById<View>(com.example.itemmanagement.R.id.nav_view)?.visibility = View.GONE
+                navView?.visibility = View.GONE
                 android.util.Log.d("TransferToInventory", "跳转全屏前确保导航栏隐藏")
                 
                 // 先关闭半屏对话框
                 dismiss()
                 
-                // 延迟一小段时间后导航，确保对话框已完全关闭
+                // 延迟一小段时间后导航，确保对话框已完全关闭（不再依赖已分离的 Fragment/ViewModel）
                 android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
-                    // 导航前再次确保导航栏隐藏（双重保险）
-                    activity?.findViewById<View>(com.example.itemmanagement.R.id.nav_view)?.visibility = View.GONE
-                    
-                    // ⭐ 导航到新的全屏Fragment
-                    navController.navigate(
-                        R.id.action_shopping_list_to_transfer_fullscreen,
-                        Bundle().apply {
-                            putLong("itemId", itemId)
-                            putString("itemName", viewModel.getFieldValue("名称")?.toString() ?: "")
-                        }
-                    )
+                    try {
+                        navView?.visibility = View.GONE
+                        navController.navigate(
+                            R.id.action_shopping_list_to_transfer_fullscreen,
+                            Bundle().apply {
+                                putLong("itemId", targetItemId)
+                                putString("itemName", targetItemName)
+                            }
+                        )
+                    } catch (e: Exception) {
+                        android.util.Log.e("TransferToInventory", "延迟导航到全屏模式失败", e)
+                    }
                 }, 100)
             } else {
                 SnackbarHelper.showError(requireView(), "导航失败，请重试")

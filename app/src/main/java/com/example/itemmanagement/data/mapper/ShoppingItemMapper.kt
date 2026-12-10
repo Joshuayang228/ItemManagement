@@ -5,6 +5,7 @@ import com.example.itemmanagement.data.entity.unified.*
 import com.example.itemmanagement.data.model.ItemStatus
 import com.example.itemmanagement.data.model.OpenStatus
 import java.util.Date
+import com.example.itemmanagement.utils.resolveTotalPrice
 
 /**
  * 统一架构下的购物物品转换工具类
@@ -27,6 +28,16 @@ object ShoppingItemMapper {
             updatedDate = Date()
         )
         
+        val price = shoppingDetail.actualPrice ?: shoppingDetail.estimatedPrice
+        val priceUnit = shoppingDetail.actualPriceUnit ?: shoppingDetail.estimatedPriceUnit
+        val totalPriceResult = resolveTotalPrice(
+            userTotalPrice = shoppingDetail.totalPrice,
+            userTotalPriceUnit = shoppingDetail.totalPriceUnit,
+            price = price,
+            priceUnit = priceUnit,
+            quantity = shoppingDetail.quantity
+        )
+
         // 创建库存详情
         val inventoryDetail = InventoryDetailEntity(
             itemId = unifiedItem.id,
@@ -39,14 +50,13 @@ object ShoppingItemMapper {
             openDate = null,
             status = ItemStatus.IN_STOCK, // 默认在库
             stockWarningThreshold = null, // 需要用户后续设置
-            price = shoppingDetail.actualPrice ?: shoppingDetail.estimatedPrice,
-            priceUnit = shoppingDetail.actualPriceUnit.takeIf { shoppingDetail.actualPrice != null } 
-                ?: shoppingDetail.estimatedPriceUnit,  // ✅ 优先使用实际价格单位，否则使用预估价格单位
-            purchaseChannel = null, // 可从shoppingDetail获取
+            price = price,
+            priceUnit = priceUnit ?: "元",  // ✅ 优先使用实际价格单位，否则使用预估价格单位
+            purchaseChannel = shoppingDetail.purchaseChannel,
             storeName = shoppingDetail.storeName,
-            totalPrice = shoppingDetail.actualPrice,
-            totalPriceUnit = shoppingDetail.actualPriceUnit.takeIf { shoppingDetail.actualPrice != null } 
-                ?: shoppingDetail.estimatedPriceUnit,  // ✅ 总价单位与价格单位保持一致
+            totalPrice = totalPriceResult.totalPrice,
+            totalPriceUnit = totalPriceResult.totalPriceUnit,
+            isTotalPriceUserInput = totalPriceResult.isUserInput,
 
             purchaseDate = shoppingDetail.purchaseDate ?: Date(),
             shelfLife = null, // 需要用户后续补充
@@ -205,10 +215,10 @@ object ShoppingItemMapper {
             },
             urgencyLevel = try {
                 when (fieldMap["紧急程度"] as? String) {
-                    "不急" -> UrgencyLevel.NOT_URGENT
-                    "普通" -> UrgencyLevel.NORMAL
-                    "急需" -> UrgencyLevel.URGENT
-                    "非常急需" -> UrgencyLevel.CRITICAL
+                    "NOT_URGENT", "不急" -> UrgencyLevel.NOT_URGENT
+                    "NORMAL", "普通" -> UrgencyLevel.NORMAL
+                    "URGENT", "急需" -> UrgencyLevel.URGENT
+                    "CRITICAL", "非常急需" -> UrgencyLevel.CRITICAL
                     else -> UrgencyLevel.NORMAL
                 }
             } catch (e: Exception) {

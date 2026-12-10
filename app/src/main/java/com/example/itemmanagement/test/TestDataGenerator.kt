@@ -52,6 +52,7 @@ object TestDataGenerator {
                 storeName = "京东自营药房",
                 totalPrice = 25.8,
                 totalPriceUnit = "元",
+                isTotalPriceUserInput = true,
                 purchaseDate = getDateDaysAgo(30), // 30天前购买
                 shelfLife = 1095, // 3年保质期
                 // warrantyPeriod = null, // 已移至 WarrantyEntity
@@ -110,6 +111,7 @@ object TestDataGenerator {
                 storeName = "盒马鲜生(万达店)",
                 totalPrice = 54.0,
                 totalPriceUnit = "元",
+                isTotalPriceUserInput = true,
                 purchaseDate = getDateDaysAgo(5), // 5天前购买
                 shelfLife = 30, // 30天保质期
                 // warrantyPeriod = null, // 已移至 WarrantyEntity
@@ -167,6 +169,7 @@ object TestDataGenerator {
                 storeName = "Apple中国官网",
                 totalPrice = 9999.0,
                 totalPriceUnit = "元",
+                isTotalPriceUserInput = true,
                 purchaseDate = getDateDaysAgo(30), // 1个月前购买
                 shelfLife = null,
                 // warrantyPeriod = 365, // 1年保修 - 已移至 WarrantyEntity
@@ -226,6 +229,7 @@ object TestDataGenerator {
                 storeName = "优衣库旗舰店",
                 totalPrice = 599.0,
                 totalPriceUnit = "元",
+                isTotalPriceUserInput = true,
                 purchaseDate = getDateDaysAgo(60), // 2个月前购买
                 shelfLife = null,
                 // warrantyPeriod = 90, // 3个月质保 - 已移至 WarrantyEntity
@@ -283,6 +287,7 @@ object TestDataGenerator {
                 storeName = "兰蔻官方旗舰店",
                 totalPrice = 780.0,
                 totalPriceUnit = "元",
+                isTotalPriceUserInput = true,
                 purchaseDate = getDateDaysAgo(45), // 45天前购买
                 shelfLife = 1095, // 3年保质期
                 // warrantyPeriod = null, // 已移至 WarrantyEntity

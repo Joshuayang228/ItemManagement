@@ -60,12 +60,16 @@ Thumbs.db
 *.swp
 *~.nib
 
+# ===== Sensitive Local Files (重要：不要提交密钥与API申请信息！) =====
+密钥信息-请妥善保管.txt
+高德地图API申请信息.txt
+
 # ===== Documentation (临时文件) =====
 compile_output.txt
 打包完成-请查看.txt
 
-# ===== AMap Documentation (可选：如果不想提交文档) =====
-# AMap_Android_Doc/
+# ===== AMap Documentation =====
+AMap_Android_Doc/
 
 # ===== Version Control =====
 .svn/

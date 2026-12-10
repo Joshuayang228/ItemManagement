@@ -1,15 +1,21 @@
 package com.example.itemmanagement.reminder
 
 import android.content.Context
+import android.util.Log
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import com.example.itemmanagement.ItemManagementApplication
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
+import java.util.concurrent.TimeUnit
 
 /**
- * 简化版提醒调度器 - 不使用WorkManager，基于应用启动触发
+ * 提醒调度器 - 结合 WorkManager 周期性后台检查与应用启动检查
  */
 class ReminderScheduler(private val context: Context) {
     
@@ -17,39 +23,62 @@ class ReminderScheduler(private val context: Context) {
     private val reminderManager = app.reminderManager
     private val settingsRepository = app.reminderSettingsRepository
     private val notificationManager = app.notificationManager
+    private val schedulerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     
     companion object {
+        private const val TAG = "ReminderScheduler"
         private const val PREFS_NAME = "reminder_scheduler"
         private const val KEY_LAST_CHECK = "last_check_date"
         private const val KEY_LAST_NOTIFICATION = "last_notification_time"
+    }
+
+    /**
+     * 注册 WorkManager 周期性后台检查（每小时唤醒检查一次，重启后自动恢复）
+     */
+    fun schedulePeriodicCheck() {
+        val workRequest = PeriodicWorkRequestBuilder<ReminderWorker>(1, TimeUnit.HOURS)
+            .build()
+        WorkManager.getInstance(context.applicationContext).enqueueUniquePeriodicWork(
+            ReminderWorker.UNIQUE_WORK_NAME,
+            ExistingPeriodicWorkPolicy.KEEP,
+            workRequest
+        )
     }
     
     /**
      * 检查是否需要发送提醒（应用启动时调用）
      */
     fun checkAndSendReminders() {
-        CoroutineScope(Dispatchers.IO).launch {
-            try {
-                val settings = settingsRepository.getSettings()
+        schedulerScope.launch {
+            checkAndSendRemindersSuspend()
+        }
+    }
+
+    /**
+     * 挂起版本的提醒检查，供 WorkManager 与启动流程共用
+     */
+    suspend fun checkAndSendRemindersSuspend() {
+        try {
+            val settings = settingsRepository.getSettings()
+            
+            // 检查是否应该发送提醒
+            if (shouldSendReminder(settings)) {
+                val summary = reminderManager.getAllReminders()
                 
-                // 检查是否应该发送提醒
-                if (shouldSendReminder(settings)) {
-                    val summary = reminderManager.getAllReminders()
-                    
-                    // 检查勿扰时间和周末设置
-                    val canSend = canSendNow(settings)
-                    
-                    if (canSend && summary.hasItems()) {
-                        notificationManager.sendPeriodicReminderNotification(summary)
-                        updateLastNotificationTime()
-                    }
-                    
-                    // 更新检查时间
-                    updateLastCheckDate()
+                // 检查勿扰时间和周末设置
+                val canSend = canSendNow(settings)
+                
+                if (canSend && summary.hasItems()) {
+                    notificationManager.sendPeriodicReminderNotification(summary)
+                    updateLastNotificationTime()
                 }
-            } catch (e: Exception) {
-                e.printStackTrace()
+                
+                // 更新检查时间
+                updateLastCheckDate()
             }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Log.e(TAG, "检查提醒失败", e)
         }
     }
     
@@ -57,7 +86,7 @@ class ReminderScheduler(private val context: Context) {
      * 立即检查并发送提醒（测试用）
      */
     fun sendImmediateReminder() {
-        CoroutineScope(Dispatchers.IO).launch {
+        schedulerScope.launch {
             try {
                 val summary = reminderManager.getAllReminders()
                 if (summary.hasItems()) {
@@ -65,7 +94,8 @@ class ReminderScheduler(private val context: Context) {
                     updateLastNotificationTime()
                 }
             } catch (e: Exception) {
-                e.printStackTrace()
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.e(TAG, "立即发送提醒失败", e)
             }
         }
     }
@@ -139,11 +169,17 @@ class ReminderScheduler(private val context: Context) {
     }
     
     /**
-     * 将时间转换为分钟数
+     * 将时间转换为分钟数（容错畸形输入，默认 09:00）
      */
     private fun timeToMinutes(time: String): Int {
         val parts = time.split(":")
-        return parts[0].toInt() * 60 + parts[1].toInt()
+        val hour = parts.getOrNull(0)?.toIntOrNull()
+        val minute = parts.getOrNull(1)?.toIntOrNull()
+        return if (hour != null && minute != null && hour in 0..23 && minute in 0..59) {
+            hour * 60 + minute
+        } else {
+            9 * 60
+        }
     }
     
     /**

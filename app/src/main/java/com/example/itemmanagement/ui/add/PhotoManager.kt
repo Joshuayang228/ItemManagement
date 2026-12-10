@@ -78,7 +78,7 @@ class PhotoManager(
         currentPhotoUri = try {
             FileProvider.getUriForFile(
                 fragment.requireContext(),
-                "${fragment.requireContext().packageName}.fileprovider",
+                "${fragment.requireContext().packageName}.provider",
                 photoFile
             )
         } catch (e: Exception) {

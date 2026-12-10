@@ -4,6 +4,8 @@ import android.app.Application
 import android.content.pm.PackageManager
 import android.util.Log
 import com.amap.api.location.AMapLocationClient
+import com.amap.api.maps.MapsInitializer
+import com.amap.api.services.core.ServiceSettings
 import com.example.itemmanagement.data.AppDatabase
 import com.example.itemmanagement.data.repository.UnifiedItemRepository
 import com.example.itemmanagement.data.repository.ReminderSettingsRepository
@@ -16,9 +18,11 @@ import com.example.itemmanagement.reminder.ReminderManager
 import com.example.itemmanagement.reminder.ReminderScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 class ItemManagementApplication : Application() {
+    val applicationScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     // 数据库和基础仓库
     val database by lazy { AppDatabase.getDatabase(this) }
     // 注意：ItemRepository 可能需要重构以使用统一架构
@@ -50,6 +54,7 @@ class ItemManagementApplication : Application() {
     // 回收站仓库（统一架构）
     val recycleBinRepository by lazy { 
         RecycleBinRepository(
+            database,
             database.unifiedItemDao(),
             database.itemStateDao(),
             database.photoDao(),
@@ -74,25 +79,31 @@ class ItemManagementApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         
-        // 🌟 初始化高德定位SDK（隐私合规）
-        // 必须在使用定位功能前调用
+        // 🌟 初始化高德定位/地图/搜索 SDK 隐私接口（3个模块需保持一致）
         AMapLocationClient.updatePrivacyShow(this, true, true)
         AMapLocationClient.updatePrivacyAgree(this, true)
+        MapsInitializer.updatePrivacyShow(this, true, true)
+        MapsInitializer.updatePrivacyAgree(this, true)
+        ServiceSettings.updatePrivacyShow(this, true, true)
+        ServiceSettings.updatePrivacyAgree(this, true)
         
         // 初始化增强版通知渠道
         notificationManager.createNotificationChannels()
+
+        // 注册 WorkManager 周期性后台提醒任务
+        reminderScheduler.schedulePeriodicCheck()
         
         // 异步初始化提醒系统默认数据和检查提醒
-        CoroutineScope(Dispatchers.IO).launch {
+        applicationScope.launch {
             try {
                 // 初始化默认数据
                 reminderSettingsRepository.initializeDefaultData()
                 
                 // 检查是否需要发送提醒（应用启动时）
-                reminderScheduler.checkAndSendReminders()
+                reminderScheduler.checkAndSendRemindersSuspend()
             } catch (e: Exception) {
-                // 初始化失败不影响应用启动
-                e.printStackTrace()
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.e("ItemManagementApp", "启动初始化提醒失败", e)
             }
         }
     }

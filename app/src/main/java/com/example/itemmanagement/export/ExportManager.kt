@@ -166,8 +166,14 @@ class ExportManager(private val context: Context) {
             val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)
             
             if (uri != null) {
-                context.contentResolver.openOutputStream(uri)?.use { outputStream ->
-                    outputStream.write(content.toByteArray(Charsets.UTF_8))
+                val outputStream = context.contentResolver.openOutputStream(uri)
+                    ?: return@withContext ExportResult(false, "无法打开目标文件输出流")
+                outputStream.use { stream ->
+                    if (fileName.endsWith(".csv", ignoreCase = true)) {
+                        // 写入 UTF-8 BOM，避免桌面端 Excel 打开中文乱码
+                        stream.write(byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()))
+                    }
+                    stream.write(content.toByteArray(Charsets.UTF_8))
                 }
                 
                 ExportResult(
@@ -207,13 +213,16 @@ class ExportManager(private val context: Context) {
             val file = File(exportDir, fileName)
             
             FileWriter(file, Charsets.UTF_8).use { writer ->
+                if (fileName.endsWith(".csv", ignoreCase = true)) {
+                    writer.write("\uFEFF")
+                }
                 writer.write(content)
             }
             
             // 创建FileProvider URI用于分享
             val fileUri = FileProvider.getUriForFile(
                 context,
-                FILE_PROVIDER_AUTHORITY,
+                "${context.packageName}.provider",
                 file
             )
             

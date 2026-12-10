@@ -3,16 +3,12 @@
 // 插件管理：定义从何处获取 Gradle 插件
 pluginManagement {
     repositories {
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
+        maven { url = uri("https://maven.aliyun.com/repository/gradle-plugin") }
         google()
         mavenCentral()
         gradlePluginPortal()
-    }
-    resolutionStrategy {
-        eachPlugin {
-            when (requested.id.id) {
-                "com.google.dagger.hilt.android" -> useModule("com.google.dagger:hilt-android-gradle-plugin:2.50")
-            }
-        }
     }
 }
 
@@ -21,11 +17,11 @@ dependencyResolutionManagement {
     // 强制项目仅使用在 settings.gradle.kts 中定义的仓库
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
+        maven { url = uri("https://maven.aliyun.com/repository/google") }
+        maven { url = uri("https://maven.aliyun.com/repository/public") }
         google()
         mavenCentral()
         maven { url = uri("https://www.jitpack.io") }
-        // 高德地图 Maven 仓库
-        maven { url = uri("https://maven.aliyun.com/repository/public") }
     }
 }
 

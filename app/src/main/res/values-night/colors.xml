@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+深色模式颜色覆盖
+这些颜色会在深色模式下自动替换values/colors.xml中的同名颜色
+-->
+<resources>
+    <!-- 搜索框颜色 - 深色模式使用深色系配色 -->
+    <color name="search_bar_background">#2C2C2C</color>          <!-- 深灰背景 -->
+    <color name="search_bar_stroke">#3F3F3F</color>              <!-- 深灰边框 -->
+    <color name="search_bar_text">#E1E1E1</color>                <!-- 浅色文字 -->
+    <color name="search_bar_hint">#9E9E9E</color>                <!-- 中灰提示 -->
+    <color name="search_bar_icon">#B3B3B3</color>                <!-- 浅灰图标 -->
+</resources>
+

@@ -37,10 +37,28 @@ object ImageCompressor {
         quality: Int = 80
     ): Uri = withContext(Dispatchers.IO) {
         try {
-            // 读取原图片
-            val inputStream = context.contentResolver.openInputStream(uri)
-            val originalBitmap = BitmapFactory.decodeStream(inputStream)
-            inputStream?.close()
+            // 第一步：仅读取尺寸，计算 inSampleSize 防止高分辨率相机原图解码 OOM
+            val boundsOptions = BitmapFactory.Options().apply {
+                inJustDecodeBounds = true
+            }
+            context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, boundsOptions)
+            }
+
+            val sampleSize = calculateInSampleSize(
+                boundsOptions.outWidth,
+                boundsOptions.outHeight,
+                maxWidth,
+                maxHeight
+            )
+
+            // 第二步：按采样率解码图片
+            val decodeOptions = BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+            }
+            val originalBitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
+                BitmapFactory.decodeStream(stream, null, decodeOptions)
+            }
 
             if (originalBitmap == null) {
                 throw IOException("无法解码图片")
@@ -84,6 +102,26 @@ object ImageCompressor {
     }
 
     /**
+     * 计算 BitmapFactory 采样率（2的幂），避免加载大图时 OOM
+     */
+    private fun calculateInSampleSize(
+        width: Int,
+        height: Int,
+        reqWidth: Int,
+        reqHeight: Int
+    ): Int {
+        var inSampleSize = 1
+        if (width > reqWidth || height > reqHeight) {
+            val halfWidth = width / 2
+            val halfHeight = height / 2
+            while (halfWidth / inSampleSize >= reqWidth && halfHeight / inSampleSize >= reqHeight) {
+                inSampleSize *= 2
+            }
+        }
+        return inSampleSize
+    }
+
+    /**
      * 计算压缩比例
      */
     private fun calculateScale(width: Int, height: Int, maxWidth: Int, maxHeight: Int): Float {
@@ -97,14 +135,12 @@ object ImageCompressor {
      */
     private fun rotateImageIfRequired(context: Context, bitmap: Bitmap, uri: Uri): Bitmap {
         return try {
-            val inputStream = context.contentResolver.openInputStream(uri)
-            val exif = ExifInterface(inputStream!!)
-            inputStream.close()
-
-            val orientation = exif.getAttributeInt(
-                ExifInterface.TAG_ORIENTATION,
-                ExifInterface.ORIENTATION_NORMAL
-            )
+            val orientation = context.contentResolver.openInputStream(uri)?.use { stream ->
+                ExifInterface(stream).getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL
+                )
+            } ?: ExifInterface.ORIENTATION_NORMAL
 
             when (orientation) {
                 ExifInterface.ORIENTATION_ROTATE_90 -> rotateImage(bitmap, 90f)

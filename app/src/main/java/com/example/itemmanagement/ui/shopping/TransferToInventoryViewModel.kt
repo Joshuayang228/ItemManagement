@@ -13,6 +13,7 @@ import kotlinx.coroutines.launch
 import java.util.Date
 import java.text.SimpleDateFormat
 import java.util.Locale
+import com.example.itemmanagement.utils.resolveTotalPrice
 
 /**
  * 购物清单转入库存的ViewModel
@@ -251,17 +252,32 @@ class TransferToInventoryViewModel(
      */
     private fun createInventoryDetailFromFields(itemId: Long): InventoryDetailEntity {
         val currentDate = Date()
+        val quantity = getFieldValueAsDouble("数量") ?: 1.0
+        val quantityUnit = getFieldValueAsString("数量_unit") ?: "个"
+        val price = getFieldValueAsDouble("单价")
+        val priceUnitRaw = getFieldValueAsString("单价_unit")
+        val priceUnit = priceUnitRaw ?: "元"
+        val totalPriceInput = getFieldValueAsDouble("总价")
+        val totalPriceUnitInput = getFieldValueAsString("总价_unit")
+        val totalPriceResult = resolveTotalPrice(
+            userTotalPrice = totalPriceInput,
+            userTotalPriceUnit = totalPriceUnitInput,
+            price = price,
+            priceUnit = priceUnitRaw,
+            quantity = quantity
+        )
         
         return InventoryDetailEntity(
             itemId = itemId,
             locationId = getFieldValueAsLong("位置") ?: 1L, // 默认位置
-            quantity = getFieldValueAsDouble("数量") ?: 1.0,
-            unit = getFieldValueAsString("数量_unit") ?: "个",
+            quantity = quantity,
+            unit = quantityUnit,
             status = ItemStatus.IN_STOCK,
-            price = getFieldValueAsDouble("单价"),
-            priceUnit = getFieldValueAsString("单价_unit") ?: "元",
-            totalPrice = getFieldValueAsDouble("总价"),
-            totalPriceUnit = getFieldValueAsString("总价_unit") ?: "元",
+            price = price,
+            priceUnit = priceUnit,
+            totalPrice = totalPriceResult.totalPrice,
+            totalPriceUnit = totalPriceResult.totalPriceUnit,
+            isTotalPriceUserInput = totalPriceResult.isUserInput,
             purchaseDate = getFieldValueAsDate("购买日期") ?: currentDate,
             productionDate = getFieldValueAsDate("生产日期"),
             expirationDate = getFieldValueAsDate("保质过期时间"),

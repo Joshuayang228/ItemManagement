@@ -97,6 +97,7 @@ class EnhancedNotificationManager(private val context: Context) {
      */
     fun sendPeriodicReminderNotification(summary: ReminderSummary) {
         if (!summary.hasItems()) return
+        if (!hasNotificationPermission()) return
         
         val urgentCount = summary.getUrgentCount()
         val totalCount = summary.getTotalCount()
@@ -150,6 +151,7 @@ class EnhancedNotificationManager(private val context: Context) {
      * 发送单个提醒通知
      */
     fun sendIndividualReminderNotification(reminderItem: ReminderItem) {
+        if (!hasNotificationPermission()) return
         val channelId = getChannelIdForPriority(reminderItem.priority)
         val notificationId = generateNotificationId(reminderItem)
         
@@ -200,8 +202,22 @@ class EnhancedNotificationManager(private val context: Context) {
      * 取消所有提醒通知
      */
     fun cancelAllReminderNotifications() {
-        notificationManager.cancel(NOTIFICATION_ID_SUMMARY)
-        // 取消各个类别的通知（需要记录已发送的通知ID）
+        notificationManager.cancelAll()
+    }
+
+    /**
+     * 检查 Android 13+ 通知权限与系统通知开关
+     */
+    private fun hasNotificationPermission(): Boolean {
+        if (!areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+                context,
+                android.Manifest.permission.POST_NOTIFICATIONS
+            ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            if (!granted) return false
+        }
+        return true
     }
     
     /**
@@ -355,10 +371,16 @@ class EnhancedNotificationManager(private val context: Context) {
         }
     }
     
-    // 工具方法
+    // 工具方法（容错畸形时间字符串）
     private fun timeToMinutes(time: String): Int {
         val parts = time.split(":")
-        return parts[0].toInt() * 60 + parts[1].toInt()
+        val hour = parts.getOrNull(0)?.toIntOrNull()
+        val minute = parts.getOrNull(1)?.toIntOrNull()
+        return if (hour != null && minute != null && hour in 0..23 && minute in 0..59) {
+            hour * 60 + minute
+        } else {
+            0
+        }
     }
     
     private fun getChannelIdForPriority(priority: ReminderPriority): String {
@@ -375,7 +397,8 @@ class EnhancedNotificationManager(private val context: Context) {
             ReminderPriority.IMPORTANT -> NOTIFICATION_ID_IMPORTANT_BASE
             ReminderPriority.NORMAL -> NOTIFICATION_ID_NORMAL_BASE
         }
-        return base + (item.itemId?.toInt() ?: item.hashCode()) % 1000
+        val offset = ((item.itemId?.toInt() ?: item.hashCode()) and Int.MAX_VALUE) % 1000
+        return base + offset
     }
     
     private fun getIconForType(type: ReminderType): Int {

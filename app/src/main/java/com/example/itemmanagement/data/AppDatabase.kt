@@ -68,7 +68,7 @@ import com.example.itemmanagement.data.migration.UnifiedSchemaMigration
         // DeletedItemEntity::class,
         // WishlistItemEntity::class
     ],
-    version = 52,
+    version = 53,
     exportSchema = true
 )
 @TypeConverters(Converters::class)
@@ -114,17 +114,14 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "item_database"
                 )
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_5, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, UnifiedSchemaMigration.MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48, MIGRATION_48_49, MIGRATION_49_50, MIGRATION_50_51, MIGRATION_51_52)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_5, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23, MIGRATION_23_24, MIGRATION_24_25, MIGRATION_25_26, MIGRATION_26_27, MIGRATION_27_28, MIGRATION_28_29, MIGRATION_29_30, MIGRATION_30_31, UnifiedSchemaMigration.MIGRATION_31_32, MIGRATION_32_33, MIGRATION_33_34, MIGRATION_34_35, MIGRATION_35_36, MIGRATION_36_37, MIGRATION_37_38, MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43, MIGRATION_43_44, MIGRATION_44_45, MIGRATION_45_46, MIGRATION_46_47, MIGRATION_47_48, MIGRATION_48_49, MIGRATION_49_50, MIGRATION_50_51, MIGRATION_51_52, MIGRATION_52_53)
                 .addCallback(object : RoomDatabase.Callback() {
                     override fun onCreate(db: SupportSQLiteDatabase) {
                         super.onCreate(db)
-                        android.util.Log.e("TemplateDB", "========================================")
-                        android.util.Log.e("TemplateDB", "🆕 数据库首次创建回调")
-                        android.util.Log.e("TemplateDB", "========================================")
+                        android.util.Log.d("TemplateDB", "数据库首次创建回调：插入默认通用模板")
                         
                         try {
                             // 插入默认的通用模板
-                            android.util.Log.e("TemplateDB", "步骤1: 插入通用模板...")
                             val currentTime = System.currentTimeMillis()
                             db.execSQL("""
                                 INSERT INTO item_templates (
@@ -137,27 +134,12 @@ abstract class AppDatabase : RoomDatabase() {
                                     0, NULL, $currentTime, $currentTime, 1
                                 )
                             """)
-                            android.util.Log.e("TemplateDB", "✓✓✓ 通用模板已插入！")
-                            
-                            // 验证插入
-                            val verifyCursor = db.query("SELECT * FROM item_templates WHERE id = -1")
-                            if (verifyCursor.moveToFirst()) {
-                                val name = verifyCursor.getString(verifyCursor.getColumnIndexOrThrow("templateName"))
-                                android.util.Log.e("TemplateDB", "验证成功！模板名称: $name")
-                            } else {
-                                android.util.Log.e("TemplateDB", "❌ 验证失败！未找到通用模板")
-                            }
-                            verifyCursor.close()
-                            
-                            android.util.Log.e("TemplateDB", "========================================")
-                            android.util.Log.e("TemplateDB", "✅ 数据库创建回调完成！")
-                            android.util.Log.e("TemplateDB", "========================================")
+                            android.util.Log.d("TemplateDB", "默认通用模板已插入")
                         } catch (e: Exception) {
-                            android.util.Log.e("TemplateDB", "❌❌❌ 插入默认模板失败: ${e.message}", e)
+                            android.util.Log.e("TemplateDB", "插入默认模板失败: ${e.message}", e)
                         }
                     }
                 })
-                .fallbackToDestructiveMigration()
                 .build()
                 INSTANCE = instance
                 instance
@@ -2715,6 +2697,17 @@ abstract class AppDatabase : RoomDatabase() {
                 )
                 database.execSQL(
                     "ALTER TABLE user_profile ADD COLUMN showShoppingListEntry INTEGER NOT NULL DEFAULT 1"
+                )
+            }
+        }
+
+        private val MIGRATION_52_53 = object : Migration(52, 53) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL(
+                    "ALTER TABLE inventory_details ADD COLUMN isTotalPriceUserInput INTEGER NOT NULL DEFAULT 0"
+                )
+                database.execSQL(
+                    "UPDATE inventory_details SET isTotalPriceUserInput = 1 WHERE totalPrice IS NOT NULL"
                 )
             }
         }

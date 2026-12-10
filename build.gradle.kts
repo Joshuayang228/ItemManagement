@@ -4,7 +4,6 @@ plugins {
     alias(libs.plugins.android.library) apply false
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.navigation.safeargs) apply false
-    id("com.google.dagger.hilt.android") version "2.50" apply false
     id("com.google.devtools.ksp") version "1.9.22-1.0.16" apply false
 }
 
@@ -24,7 +23,7 @@ gradle.startParameter.showStacktrace = org.gradle.api.logging.configuration.Show
 
 // 添加wrapper任务
 tasks.wrapper {
-    gradleVersion = "8.2"
+    gradleVersion = "8.11.1"
     distributionType = Wrapper.DistributionType.ALL
 }
 

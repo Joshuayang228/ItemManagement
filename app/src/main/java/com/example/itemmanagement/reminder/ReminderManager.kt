@@ -27,8 +27,8 @@ class ReminderManager(
         val settings = settingsRepository.getSettings()
         // 🔄 使用 getAllWarehouseItemsWithDetails() 获取包含照片的数据
         val warehouseItems = itemRepository.getAllWarehouseItemsWithDetails()
-        // 转换为 ItemWithDetails 格式
-        val items = warehouseItems.map { it.toItemWithDetails(itemRepository) }
+        // 转换为 ItemWithDetails 格式（跳过已被删除的孤立记录，避免 NPE）
+        val items = warehouseItems.mapNotNull { it.toItemWithDetails(itemRepository) }
         
         return ReminderSummary(
             expiredItems = getExpiredItems(items),
@@ -48,9 +48,9 @@ class ReminderManager(
      * 将 WarehouseItem 转换为 ItemWithDetails
      * 用于提醒系统的数据处理
      */
-    private suspend fun WarehouseItem.toItemWithDetails(repository: UnifiedItemRepository): ItemWithDetails {
+    private suspend fun WarehouseItem.toItemWithDetails(repository: UnifiedItemRepository): ItemWithDetails? {
         // 获取完整的 UnifiedItem 和 InventoryDetail
-        val unifiedItem = repository.getUnifiedItemById(this.id)
+        val unifiedItem = repository.getUnifiedItemById(this.id) ?: return null
         val inventoryDetail = repository.getInventoryDetailByItemId(this.id)
         
         // 获取 photos 和 tags
@@ -61,7 +61,7 @@ class ReminderManager(
         val location = inventoryDetail?.locationId?.let { repository.getLocationById(it) }
         
         return ItemWithDetails(
-            unifiedItem = unifiedItem!!,
+            unifiedItem = unifiedItem,
             inventoryDetail = inventoryDetail,
             photos = photos,
             tags = tags

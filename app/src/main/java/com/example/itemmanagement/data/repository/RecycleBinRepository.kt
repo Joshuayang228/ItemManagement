@@ -1,11 +1,15 @@
 package com.example.itemmanagement.data.repository
 
+import androidx.room.withTransaction
+import com.example.itemmanagement.data.AppDatabase
 import com.example.itemmanagement.data.dao.unified.*
 import com.example.itemmanagement.data.entity.unified.*
 import com.example.itemmanagement.data.view.DeletedItemView
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import java.util.Date
 
 /**
@@ -13,6 +17,7 @@ import java.util.Date
  * 基于ItemStateEntity来管理删除状态
  */
 class RecycleBinRepository(
+    private val appDatabase: AppDatabase,
     private val unifiedItemDao: UnifiedItemDao,
     private val itemStateDao: ItemStateDao,
     private val photoDao: com.example.itemmanagement.data.dao.PhotoDao,
@@ -71,7 +76,7 @@ class RecycleBinRepository(
                     DeletedItemView(
                         unifiedItem = it,
                         deletedDate = state.activatedDate,
-                        deletedReason = state.notes,
+                        deletedReason = state.notes ?: state.metadata,
                         previousStateType = previousState?.stateType,
                         firstPhotoUri = firstPhoto?.uri,
                         quantity = quantity,
@@ -80,7 +85,7 @@ class RecycleBinRepository(
                     )
                 }
             }
-        }
+        }.flowOn(Dispatchers.IO)
     }
     
     /**
@@ -103,71 +108,93 @@ class RecycleBinRepository(
     // ==================== 基本操作 ====================
     
     /**
-     * 将物品移入回收站
+     * 将物品移入回收站（事务保证状态切换原子性）
      */
     suspend fun moveToRecycleBin(itemId: Long, reason: String = "用户删除") {
-        // 1. 停用所有当前状态
-        itemStateDao.deactivateAllStates(itemId)
-        
-        // 2. 添加删除状态
-        val deleteState = ItemStateEntity(
-            itemId = itemId,
-            stateType = ItemStateType.DELETED,
-            notes = reason,
-            activatedDate = Date(),
-            isActive = true
-        )
-        
-        itemStateDao.insert(deleteState)
+        appDatabase.withTransaction {
+            // 1. 停用所有当前状态
+            itemStateDao.deactivateAllStates(itemId)
+            
+            // 2. 添加删除状态
+            val deleteState = ItemStateEntity(
+                itemId = itemId,
+                stateType = ItemStateType.DELETED,
+                notes = reason,
+                metadata = reason,
+                activatedDate = Date(),
+                isActive = true
+            )
+            
+            itemStateDao.insert(deleteState)
+        }
     }
     
     /**
      * 批量移入回收站
      */
     suspend fun moveToRecycleBin(itemIds: List<Long>, reason: String = "批量删除") {
-        itemIds.forEach { itemId ->
-            moveToRecycleBin(itemId, reason)
+        appDatabase.withTransaction {
+            itemIds.forEach { itemId ->
+                itemStateDao.deactivateAllStates(itemId)
+                itemStateDao.insert(
+                    ItemStateEntity(
+                        itemId = itemId,
+                        stateType = ItemStateType.DELETED,
+                        notes = reason,
+                        metadata = reason,
+                        activatedDate = Date(),
+                        isActive = true
+                    )
+                )
+            }
         }
     }
     
     /**
-     * 从回收站恢复物品
+     * 从回收站恢复物品（事务保证状态切换原子性）
      */
     suspend fun restoreFromRecycleBin(itemId: Long, targetState: ItemStateType = ItemStateType.INVENTORY) {
-        // 1. 停用删除状态
-        itemStateDao.deactivateState(itemId, ItemStateType.DELETED)
-        
-        // 2. 恢复到目标状态
-        val restoreState = ItemStateEntity(
-            itemId = itemId,
-            stateType = targetState,
-            notes = "从回收站恢复",
-            activatedDate = Date(),
-            isActive = true
-        )
-        
-        itemStateDao.insert(restoreState)
+        appDatabase.withTransaction {
+            // 1. 停用删除状态
+            itemStateDao.deactivateState(itemId, ItemStateType.DELETED)
+            
+            // 2. 恢复到目标状态
+            val restoreState = ItemStateEntity(
+                itemId = itemId,
+                stateType = targetState,
+                notes = "从回收站恢复",
+                activatedDate = Date(),
+                isActive = true
+            )
+            
+            itemStateDao.insert(restoreState)
+        }
     }
     
     /**
-     * 永久删除物品
+     * 永久删除物品（事务保证）
      */
     suspend fun permanentlyDelete(itemId: Long) {
-        // 1. 删除所有状态记录
-        itemStateDao.deleteAllStatesForItem(itemId)
-        
-        // 2. 删除统一项目记录
-        unifiedItemDao.deleteById(itemId)
-        
-        // 注意：关联的详情记录会通过外键约束自动删除
+        appDatabase.withTransaction {
+            // 1. 删除所有状态记录
+            itemStateDao.deleteAllStatesForItem(itemId)
+            
+            // 2. 删除统一项目记录
+            unifiedItemDao.deleteById(itemId)
+            
+            // 注意：关联的详情记录会通过外键约束自动删除
+        }
     }
     
     /**
      * 批量永久删除
      */
     suspend fun permanentlyDelete(itemIds: List<Long>) {
-        itemIds.forEach { itemId ->
-            permanentlyDelete(itemId)
+        appDatabase.withTransaction {
+            itemIds.forEach { itemId ->
+                itemStateDao.deleteAllStatesForItem(itemId)
+                unifiedItemDao.deleteById(itemId)
+            }
         }
     }
     
@@ -175,9 +202,12 @@ class RecycleBinRepository(
      * 清空回收站
      */
     suspend fun clearRecycleBin() {
-        val deletedStates = itemStateDao.getActiveStatesByType(ItemStateType.DELETED).first()
-        deletedStates.forEach { state ->
-            permanentlyDelete(state.itemId)
+        appDatabase.withTransaction {
+            val deletedStates = itemStateDao.getActiveStatesByType(ItemStateType.DELETED).first()
+            deletedStates.forEach { state ->
+                itemStateDao.deleteAllStatesForItem(state.itemId)
+                unifiedItemDao.deleteById(state.itemId)
+            }
         }
     }
     
@@ -187,19 +217,22 @@ class RecycleBinRepository(
      * 搜索回收站中的物品
      */
     suspend fun searchDeletedItems(query: String): List<DeletedItemView> {
-        // 获取所有删除状态的物品，然后筛选
-        val allDeletedItems = getAllDeletedItems()
-        // 这里需要实现搜索逻辑，简化实现返回空列表
-        return emptyList()
+        val trimmed = query.trim()
+        val allDeletedItems = getAllDeletedItems().first()
+        if (trimmed.isEmpty()) return allDeletedItems
+        return allDeletedItems.filter { item ->
+            item.unifiedItem.name.contains(trimmed, ignoreCase = true) ||
+                item.unifiedItem.category.contains(trimmed, ignoreCase = true) ||
+                (item.unifiedItem.brand?.contains(trimmed, ignoreCase = true) == true) ||
+                (item.deletedReason?.contains(trimmed, ignoreCase = true) == true)
+        }
     }
     
     /**
      * 按分类获取已删除物品
      */
     suspend fun getDeletedItemsByCategory(category: String): List<DeletedItemView> {
-        val allDeletedItems = getAllDeletedItems()
-        // 这里需要实现分类筛选逻辑
-        return emptyList()
+        return getAllDeletedItems().first().filter { it.unifiedItem.category == category }
     }
     
     /**

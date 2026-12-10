@@ -36,6 +36,7 @@ data class Item(
     val rating: Double?,                // 评分
     val totalPrice: Double?,            // 总价
     val totalPriceUnit: String? = "元", // 总价单位
+    val isTotalPriceUserInput: Boolean = false, // 总价是否为用户输入
     val purchaseDate: Date?,            // 购买日期
     val shelfLife: Int?,                // 保质期（天数）
     val warrantyPeriod: Int?,           // 保修期（天数）

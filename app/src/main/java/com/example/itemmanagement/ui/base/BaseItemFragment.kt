@@ -840,12 +840,14 @@ abstract class BaseItemFragment<T : BaseItemViewModel> : Fragment() {
         btnGetLocation?.isEnabled = false
         btnGetLocation?.alpha = 0.5f
         
-        // 使用协程进行定位
-        lifecycleScope.launch {
+        // 使用视图生命周期协程进行定位，避免视图销毁后访问 binding 崩溃或泄漏定位客户端
+        val appContext = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            var localLocationHelper: LocationHelper? = null
             try {
-                val locationHelper = LocationHelper(requireContext())
+                localLocationHelper = LocationHelper(appContext)
                 val locationData = withContext(Dispatchers.IO) {
-                    locationHelper.getCurrentLocation()
+                    localLocationHelper.getCurrentLocation()
                 }
                 
                 // 定位成功，更新UI
@@ -863,16 +865,15 @@ abstract class BaseItemFragment<T : BaseItemViewModel> : Fragment() {
                 
                 android.util.Log.d("BaseItemFragment", "📍 ViewModel中的值: 地点=${viewModel.getFieldValue("地点")}, 纬度=${viewModel.getFieldValue("地点_纬度")}, 经度=${viewModel.getFieldValue("地点_经度")}")
                 
-                SnackbarHelper.showSuccess(binding.root, "定位成功")
-        
-                // 清理资源
-                locationHelper.destroy()
-                
+                _binding?.root?.let { SnackbarHelper.showSuccess(it, "定位成功") }
             } catch (e: SecurityException) {
-                SnackbarHelper.show(binding.root, "缺少定位权限，请授予权限后重试")
+                _binding?.root?.let { SnackbarHelper.show(it, "缺少定位权限，请授予权限后重试") }
             } catch (e: Exception) {
-                SnackbarHelper.show(binding.root, "定位失败: ${e.message}")
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _binding?.root?.let { SnackbarHelper.show(it, "定位失败: ${e.message}") }
             } finally {
+                // 确保在任何路径（成功/异常/取消）都清理定位资源
+                localLocationHelper?.destroy()
                 // 恢复按钮状态
                 btnGetLocation?.isEnabled = true
                 btnGetLocation?.alpha = 1.0f

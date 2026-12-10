@@ -29,7 +29,7 @@ class Converters {
 
     @TypeConverter
     fun toOpenStatus(value: String?): OpenStatus? {
-        return value?.let { OpenStatus.valueOf(it) }
+        return value?.let { runCatching { OpenStatus.valueOf(it) }.getOrNull() }
     }
 
     @TypeConverter
@@ -39,7 +39,7 @@ class Converters {
 
     @TypeConverter
     fun toItemStatus(value: String): ItemStatus {
-        return ItemStatus.valueOf(value)
+        return runCatching { ItemStatus.valueOf(value) }.getOrDefault(ItemStatus.IN_STOCK)
     }
 
     @TypeConverter
@@ -50,10 +50,12 @@ class Converters {
 
     @TypeConverter
     fun toUriList(value: String): List<Uri> {
-        if (value.isEmpty()) return emptyList()
-        val type = object : TypeToken<List<String>>() {}.type
-        val stringList = gson.fromJson<List<String>>(value, type)
-        return stringList.map { Uri.parse(it) }
+        if (value.isBlank()) return emptyList()
+        return runCatching {
+            val type = object : TypeToken<List<String>>() {}.type
+            val stringList = gson.fromJson<List<String>>(value, type) ?: emptyList()
+            stringList.mapNotNull { runCatching { Uri.parse(it) }.getOrNull() }
+        }.getOrDefault(emptyList())
     }
 
     // Calendar Event related converters
@@ -64,7 +66,7 @@ class Converters {
 
     @TypeConverter
     fun toEventType(value: String?): EventType? {
-        return value?.let { EventType.valueOf(it) }
+        return value?.let { runCatching { EventType.valueOf(it) }.getOrNull() }
     }
 
     @TypeConverter
@@ -74,7 +76,7 @@ class Converters {
 
     @TypeConverter
     fun toPriority(value: String?): Priority? {
-        return value?.let { Priority.valueOf(it) }
+        return value?.let { runCatching { Priority.valueOf(it) }.getOrNull() }
     }
 
     @TypeConverter
@@ -84,7 +86,7 @@ class Converters {
 
     @TypeConverter
     fun toRecurrenceType(value: String?): RecurrenceType? {
-        return value?.let { RecurrenceType.valueOf(it) }
+        return value?.let { runCatching { RecurrenceType.valueOf(it) }.getOrNull() }
     }
 
     @TypeConverter
@@ -94,8 +96,11 @@ class Converters {
 
     @TypeConverter
     fun toIntList(value: String): List<Int> {
-        val type = object : TypeToken<List<Int>>() {}.type
-        return gson.fromJson(value, type) ?: emptyList()
+        if (value.isBlank()) return emptyList()
+        return runCatching {
+            val type = object : TypeToken<List<Int>>() {}.type
+            gson.fromJson<List<Int>>(value, type) ?: emptyList()
+        }.getOrDefault(emptyList())
     }
 
     // Warranty related converters
@@ -106,7 +111,7 @@ class Converters {
 
     @TypeConverter
     fun toWarrantyStatus(value: String?): WarrantyStatus? {
-        return value?.let { WarrantyStatus.valueOf(it) }
+        return value?.let { runCatching { WarrantyStatus.valueOf(it) }.getOrNull() }
     }
 
     // BorrowStatus 转换器
@@ -117,6 +122,6 @@ class Converters {
 
     @TypeConverter
     fun toBorrowStatus(value: String?): BorrowStatus? {
-        return value?.let { BorrowStatus.valueOf(it) }
+        return value?.let { runCatching { BorrowStatus.valueOf(it) }.getOrNull() }
     }
 } 

@@ -33,7 +33,7 @@ class WarrantyListFragment : Fragment() {
     private val viewModel: WarrantyListViewModel by viewModels {
         WarrantyListViewModelFactory(
             (requireActivity().application as ItemManagementApplication).warrantyRepository,
-            requireContext()
+            requireContext().applicationContext
         )
     }
     

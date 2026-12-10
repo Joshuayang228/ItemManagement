@@ -312,7 +312,12 @@ class ItemDetailFragment : Fragment() {
 
                 // 价格信息
                 priceTextView.text = "${formatNumber(item.price ?: 0.0)} ${item.priceUnit ?: "元"}"
-                totalPriceTextView.text = "${formatNumber(item.totalPrice ?: 0.0)} ${item.totalPriceUnit ?: "元"}"
+                if (item.isTotalPriceUserInput && item.totalPrice != null) {
+                    totalPriceTextView.text = "${formatNumber(item.totalPrice)} ${item.totalPriceUnit ?: "元"}"
+                    totalPriceContainer.visibility = View.VISIBLE
+                } else {
+                    totalPriceContainer.visibility = View.GONE
+                }
 
                 // 标签 - 转换domain模型为Entity模型
                 // 更新标签显示 - 使用动态创建的 Chip
@@ -568,7 +573,7 @@ class ItemDetailFragment : Fragment() {
             quantityContainer.visibility = if (item.isQuantityUserInput) View.VISIBLE else View.GONE
             capacityContainer.visibility = if (item.capacity != null) View.VISIBLE else View.GONE
             priceContainer.visibility = if (item.price != null) View.VISIBLE else View.GONE
-            totalPriceContainer.visibility = if (item.totalPrice != null) View.VISIBLE else View.GONE
+            totalPriceContainer.visibility = if (item.isTotalPriceUserInput && item.totalPrice != null) View.VISIBLE else View.GONE
             categoryContainer.visibility = if (item.category != null || item.subCategory != null) View.VISIBLE else View.GONE
             locationContainer.visibility = if (item.location != null) View.VISIBLE else View.GONE
             

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 地图内层圆角背景 -->
+<!-- 用于地图容器，添加圆角 8dp -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    
+    <!-- 透明背景，让地图显示 -->
+    <solid android:color="@android:color/transparent" />
+    
+    <!-- 圆角 8dp (Material 3 Small Corner) -->
+    <corners android:radius="8dp" />
+    
+</shape>
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

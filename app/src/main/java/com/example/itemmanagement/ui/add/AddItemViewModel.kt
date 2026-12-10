@@ -24,6 +24,7 @@ import com.example.itemmanagement.ui.common.DisplayStyle
 import com.example.itemmanagement.ui.base.BaseItemViewModel
 import com.example.itemmanagement.ui.base.ItemStateCacheViewModel
 import kotlinx.coroutines.launch
+import com.example.itemmanagement.utils.resolveTotalPrice
 import java.text.SimpleDateFormat
 import java.util.*
 import android.util.Log
@@ -477,9 +478,17 @@ class AddItemViewModel(
         
         // 价格信息
         val price = (fieldValues["单价"] as? String)?.toDoubleOrNull()
-        val priceUnit = fieldValues["单价_unit"] as? String ?: "元"
-        val totalPrice = (fieldValues["总价"] as? String)?.toDoubleOrNull()
-        val totalPriceUnit = fieldValues["总价_unit"] as? String ?: "元"
+        val priceUnitInput = fieldValues["单价_unit"] as? String
+        val priceUnit = priceUnitInput ?: "元"
+        val totalPriceInput = (fieldValues["总价"] as? String)?.toDoubleOrNull()
+        val totalPriceUnitInput = fieldValues["总价_unit"] as? String
+        val totalPriceResult = resolveTotalPrice(
+            userTotalPrice = totalPriceInput,
+            userTotalPriceUnit = totalPriceUnitInput,
+            price = price,
+            priceUnit = priceUnitInput ?: priceUnit,
+            quantity = quantity
+        )
         
         // 其他字段
         val stockWarningThreshold = (fieldValues["库存预警值"] as? String)?.toIntOrNull()
@@ -516,8 +525,9 @@ class AddItemViewModel(
             priceUnit = priceUnit,
             purchaseChannel = purchaseChannel,
             storeName = storeName,
-            totalPrice = totalPrice,
-            totalPriceUnit = totalPriceUnit,
+            totalPrice = totalPriceResult.totalPrice,
+            totalPriceUnit = totalPriceResult.totalPriceUnit,
+            isTotalPriceUserInput = totalPriceResult.isUserInput,
             purchaseDate = purchaseDate,
             shelfLife = shelfLife,
             // 保修信息已移至 WarrantyEntity，不再存储在 InventoryDetailEntity
@@ -685,8 +695,18 @@ class AddItemViewModel(
         }
         
         // 获取单位字段
+        val itemPrice = (fieldValues["单价"] as? String)?.toDoubleOrNull()
         val priceUnit = fieldValues["单价_unit"] as? String
-        val totalPriceUnit = fieldValues["总价_unit"] as? String
+        val totalPriceInput = (fieldValues["总价"] as? String)?.toDoubleOrNull()
+        val totalPriceUnitInput = fieldValues["总价_unit"] as? String
+        val quantityForTotal = if (quantity > 0) quantity else 1.0
+        val totalPriceResult = resolveTotalPrice(
+            userTotalPrice = totalPriceInput,
+            userTotalPriceUnit = totalPriceUnitInput,
+            price = itemPrice,
+            priceUnit = priceUnit,
+            quantity = quantityForTotal
+        )
         val capacityUnit = fieldValues["容量_unit"] as? String ?: fieldValues["容量单位"] as? String
         val shelfLifeUnit = when (val shelfLifeValue = fieldValues["保质期"]) {
             is Pair<*, *> -> shelfLifeValue.second as? String
@@ -711,7 +731,7 @@ class AddItemViewModel(
             brand = fieldValues["品牌"] as? String,
             specification = fieldValues["规格"] as? String,
             stockWarningThreshold = (fieldValues["库存预警值"] as? String)?.toIntOrNull(),
-            price = (fieldValues["单价"] as? String)?.toDoubleOrNull(),
+            price = itemPrice,
             priceUnit = priceUnit,
             purchaseChannel = fieldValues["购买渠道"] as? String,
             storeName = fieldValues["商家名称"] as? String,
@@ -721,8 +741,9 @@ class AddItemViewModel(
             capacity = (fieldValues["容量"] as? String)?.toDoubleOrNull(),
             capacityUnit = capacityUnit,
             rating = rating,
-            totalPrice = (fieldValues["总价"] as? String)?.toDoubleOrNull(),
-            totalPriceUnit = totalPriceUnit,
+            totalPrice = totalPriceResult.totalPrice,
+            totalPriceUnit = totalPriceResult.totalPriceUnit,
+            isTotalPriceUserInput = totalPriceResult.isUserInput,
             purchaseDate = purchaseDate,
             shelfLife = shelfLife,
             // 保修信息已移至 WarrantyEntity

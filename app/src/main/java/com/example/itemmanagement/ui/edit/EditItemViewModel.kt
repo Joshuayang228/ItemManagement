@@ -19,6 +19,7 @@ import java.text.SimpleDateFormat
 import java.util.*
 import android.util.Log
 import android.net.Uri
+import com.example.itemmanagement.utils.resolveTotalPrice
 
 /**
  * 编辑物品 ViewModel
@@ -406,16 +407,17 @@ class EditItemViewModel(
             }
         }}
         
-        // 总价
-        item.totalPrice?.let { if (it > 0) {
-            saveFieldValue("总价", it.toString())
-            fieldsToShow.add(Field("数字类", "总价", true, getEditModeOrder("总价")))
-            
-            // 保存总价单位
-            item.totalPriceUnit?.let { unit ->
-                if (unit.isNotBlank()) saveFieldValue("总价_unit", unit)
-            }
-        }}
+        // 总价（仅当用户曾手动输入时才还原到表单）
+        if (item.isTotalPriceUserInput) {
+            item.totalPrice?.let { if (it > 0) {
+                saveFieldValue("总价", it.toString())
+                fieldsToShow.add(Field("数字类", "总价", true, getEditModeOrder("总价")))
+                
+                item.totalPriceUnit?.let { unit ->
+                    if (unit.isNotBlank()) saveFieldValue("总价_unit", unit)
+                }
+            }}
+        }
         
         // 保质期
         item.shelfLife?.let { if (it > 0) {
@@ -553,9 +555,17 @@ class EditItemViewModel(
         
         // 价格信息
         val price = getFieldValue("单价")?.toString()?.toDoubleOrNull()
-        val priceUnit = getFieldValue("单价_unit")?.toString() ?: "元"
-        val totalPrice = getFieldValue("总价")?.toString()?.toDoubleOrNull()
-        val totalPriceUnit = getFieldValue("总价_unit")?.toString() ?: "元"
+        val priceUnitInput = getFieldValue("单价_unit")?.toString()
+        val priceUnit = priceUnitInput ?: "元"
+        val totalPriceInput = getFieldValue("总价")?.toString()?.toDoubleOrNull()
+        val totalPriceUnitInput = getFieldValue("总价_unit")?.toString()
+        val totalPriceResult = resolveTotalPrice(
+            userTotalPrice = totalPriceInput,
+            userTotalPriceUnit = totalPriceUnitInput,
+            price = price,
+            priceUnit = priceUnitInput ?: priceUnit,
+            quantity = quantity
+        )
         
         // 其他字段
         val purchaseChannel = getFieldValue("购买渠道")?.toString()
@@ -602,8 +612,9 @@ class EditItemViewModel(
             purchaseChannel = purchaseChannel,
             storeName = storeName,
             // 注意：capacity, rating, season, serialNumber 已移至 UnifiedItemEntity
-            totalPrice = totalPrice,
-            totalPriceUnit = totalPriceUnit,
+            totalPrice = totalPriceResult.totalPrice,
+            totalPriceUnit = totalPriceResult.totalPriceUnit,
+            isTotalPriceUserInput = totalPriceResult.isUserInput,
             purchaseDate = purchaseDate,
             shelfLife = shelfLife,
             // 保修信息已移至 WarrantyEntity
@@ -630,18 +641,31 @@ class EditItemViewModel(
      * 从字段构建Item对象（编辑模式版本）
      */
     private fun buildItemFromFields(): Item {
+        val quantityValue = (getFieldValue("数量")?.toString())?.toDoubleOrNull() ?: 0.0
+        val itemPrice = (getFieldValue("单价")?.toString())?.toDoubleOrNull()
+        val priceUnitValue = getFieldValue("单价_unit")?.toString()
+        val totalPriceInput = getFieldValue("总价")?.toString()?.toDoubleOrNull()
+        val totalPriceUnitInput = getFieldValue("总价_unit")?.toString()
+        val totalPriceResult = resolveTotalPrice(
+            userTotalPrice = totalPriceInput,
+            userTotalPriceUnit = totalPriceUnitInput,
+            price = itemPrice,
+            priceUnit = priceUnitValue,
+            quantity = if (quantityValue > 0) quantityValue else 1.0
+        )
+
         return Item(
             id = itemId,
             name = getFieldValue("名称")?.toString() ?: "",
-            quantity = (getFieldValue("数量")?.toString())?.toDoubleOrNull() ?: 0.0,
+            quantity = quantityValue,
             unit = getFieldValue("数量_unit")?.toString() ?: "个",
             category = getFieldValue("分类")?.toString() ?: "未指定",
             subCategory = getFieldValue("子分类")?.toString(),
             brand = getFieldValue("品牌")?.toString(),
             specification = getFieldValue("规格")?.toString(),
             customNote = getFieldValue("备注")?.toString(),
-            price = (getFieldValue("单价")?.toString())?.toDoubleOrNull(),
-            priceUnit = getFieldValue("单价_unit")?.toString() ?: "元",
+            price = itemPrice,
+            priceUnit = priceUnitValue ?: "元",
             rating = (getFieldValue("评分")?.toString())?.toDoubleOrNull().also {
                 Log.d("EditItemViewModel", "buildItemFromFields - 评分: fieldValue=${getFieldValue("评分")}, parsed=$it")
             },
@@ -669,8 +693,9 @@ class EditItemViewModel(
             },
             capacity = (getFieldValue("容量")?.toString())?.toDoubleOrNull(),
             capacityUnit = getFieldValue("容量_unit")?.toString(),
-            totalPrice = (getFieldValue("总价")?.toString())?.toDoubleOrNull(),
-            totalPriceUnit = getFieldValue("总价_unit")?.toString() ?: "元",
+            totalPrice = totalPriceResult.totalPrice,
+            totalPriceUnit = totalPriceResult.totalPriceUnit,
+            isTotalPriceUserInput = totalPriceResult.isUserInput,
             shelfLife = getShelfLifeFromField(),
             // 保修信息已移至 WarrantyEntity
             warrantyPeriod = null,

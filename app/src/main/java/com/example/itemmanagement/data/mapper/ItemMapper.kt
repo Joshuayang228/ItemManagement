@@ -139,6 +139,7 @@ fun ItemWithDetails.toItem(): Item {
         rating = unifiedItem.rating, // 从UnifiedItemEntity读取
         totalPrice = inventoryDetail?.totalPrice,
         totalPriceUnit = inventoryDetail?.totalPriceUnit,
+        isTotalPriceUserInput = inventoryDetail?.isTotalPriceUserInput ?: false,
         purchaseDate = inventoryDetail?.purchaseDate,
         shelfLife = inventoryDetail?.shelfLife,
         // warrantyPeriod 和 warrantyEndDate 已移至 WarrantyEntity
