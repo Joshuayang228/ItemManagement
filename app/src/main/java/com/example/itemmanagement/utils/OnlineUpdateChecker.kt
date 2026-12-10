@@ -20,7 +20,7 @@ object OnlineUpdateChecker {
     // GitHub仓库信息
     private const val GITHUB_USER = "Joshuayang228"
     private const val GITHUB_REPO = "ItemManagement"
-    private const val VERSION_JSON_URL = "https://raw.githubusercontent.com/$GITHUB_USER/$GITHUB_REPO/main/version.json"
+    private const val VERSION_JSON_URL = "https://raw.githubusercontent.com/$GITHUB_USER/$GITHUB_REPO/master/version.json"
     
     // 超时设置
     private const val CONNECT_TIMEOUT = 10000 // 10秒

@@ -6,7 +6,8 @@
 
 **一款优雅、强大的 Android 物品管理应用**
 
-[![Latest Release](https://img.shields.io/badge/release-v1.0.1-blue.svg)](https://github.com/Joshuayang228/ItemManagement/releases)
+[![Latest Release](https://img.shields.io/badge/release-v1.0.3-blue.svg)](https://github.com/Joshuayang228/ItemManagement/releases)
+[![Android CI](https://github.com/Joshuayang228/ItemManagement/actions/workflows/android-build.yml/badge.svg)](https://github.com/Joshuayang228/ItemManagement/actions/workflows/android-build.yml)
 [![Platform](https://img.shields.io/badge/platform-Android-green.svg)](https://www.android.com)
 [![Min API](https://img.shields.io/badge/API-24%2B-orange.svg)](https://android-arsenal.com/api?level=24)
 [![License](https://img.shields.io/badge/license-MIT-red.svg)](LICENSE)
@@ -78,8 +79,8 @@
 ### 下载安装
 
 #### 方式一：直接下载 APK（推荐）
-1. 访问 [Releases 页面](https://github.com/Joshuayang228/ItemManagement/releases)
-2. 下载最新版本的 `jiwanwu-v1.0.1.apk`
+1. 访问 [Releases 页面](https://github.com/Joshuayang228/ItemManagement/releases)（或 [Actions 构建产物](https://github.com/Joshuayang228/ItemManagement/actions/workflows/android-build.yml)）
+2. 下载最新版本的 `v1.0.3` APK 安装包
 3. 安装到您的 Android 设备
 
 #### 方式二：从源码编译
@@ -88,11 +89,18 @@
 git clone https://github.com/Joshuayang228/ItemManagement.git
 cd ItemManagement
 
-# 使用 Android Studio 打开项目
-# 或使用 Gradle 命令行编译
-./gradlew assembleRelease
+# 在项目根目录 local.properties 中配置高德地图 Key（Release 打包还需配置签名信息）
+# AMAP_KEY_DEBUG=你的高德调试Key
+# AMAP_KEY_RELEASE=你的高德发布Key
+# RELEASE_STORE_FILE=keystore/release-key.jks
+# RELEASE_STORE_PASSWORD=你的密钥库密码
+# RELEASE_KEY_ALIAS=你的密钥别名
+# RELEASE_KEY_PASSWORD=你的密钥密码
 
-# APK 输出路径：app/release/app-release.apk
+# 运行单元测试并打包
+./gradlew :app:testDebugUnitTest :app:assembleDebug
+
+# APK 输出路径：app/build/outputs/apk/debug/app-debug.apk
 ```
 
 ### 系统要求
