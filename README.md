@@ -387,7 +387,20 @@ SOFTWARE.
 
 ## 📸 应用截图
 
-> 截图规范与占位说明见 [screenshots/README.md](screenshots/README.md)，欢迎在 `screenshots/` 目录补充真机截图后展示于此。
+<div align="center">
+<table>
+  <tr>
+    <td align="center"><img src="screenshots/home.jpg" width="220" alt="首页瀑布流"/><br/><sub><b>首页瀑布流</b></sub></td>
+    <td align="center"><img src="screenshots/warehouse.jpg" width="220" alt="仓库筛选与排序"/><br/><sub><b>仓库筛选与排序</b></sub></td>
+    <td align="center"><img src="screenshots/add-item.jpg" width="220" alt="添加物品与定位"/><br/><sub><b>添加物品与定位</b></sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="screenshots/templates.jpg" width="220" alt="快速添加模板"/><br/><sub><b>快速添加模板</b></sub></td>
+    <td align="center"><img src="screenshots/functions.jpg" width="220" alt="功能中心"/><br/><sub><b>功能中心</b></sub></td>
+    <td align="center"><img src="screenshots/profile.jpg" width="220" alt="个人与数据管理"/><br/><sub><b>个人与数据管理</b></sub></td>
+  </tr>
+</table>
+</div>
 
 ---
 
