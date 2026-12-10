@@ -139,17 +139,18 @@ cd ItemManagement
   - Lifecycle - 生命周期管理
 
 ### 第三方库
-- **高德地图 SDK** (9.7.0) - 地图和定位功能
+- **高德地图 SDK** (9.7.0) - 地图选点、POI 搜索与定位功能
 - **Glide** (4.16.0) - 图片加载和缓存
-- **MPAndroidChart** (3.1.0) - 数据可视化图表
-- **Gson** - JSON 解析
-- **Coroutines** - 协程异步处理
+- **AAChartCore-Kotlin** (7.4.0) - 数据可视化图表（本地 `:charts` 模块）
+- **SmartRefreshLayout** (3.0.0-alpha) & **PhotoView** - 下拉刷新与全屏缩放看图
+- **Gson** (2.10.1) - JSON 解析
+- **Coroutines** (1.8.0) - 协程异步处理
 
 ### 开发工具
-- **Android Studio** - Koala | 2024.1.1
+- **Android Studio** - Koala | 2024.1.1+
 - **Gradle** - 8.11.1
-- **Kotlin** - 1.9.0
-- **KSP** - 符号处理器（替代 KAPT）
+- **Kotlin** - 1.9.22
+- **KSP** - 1.9.22-1.0.16（替代 KAPT）
 
 ---
 
@@ -173,18 +174,20 @@ ItemManagement/
 │   │   │   │   ├── template/     # 模板管理
 │   │   │   │   ├── shopping/     # 购物清单
 │   │   │   │   └── ...           # 其他功能模块
-│   │   │   ├── util/             # 工具类
-│   │   │   ├── utils/            # 辅助工具
+│   │   │   ├── reminder/         # WorkManager 后台提醒调度
+│   │   │   ├── notification/     # 通知渠道与权限管理
+│   │   │   ├── export/           # CSV 数据导出（含 UTF-8 BOM）
+│   │   │   ├── util/ & utils/    # 定位、图片压缩、在线更新等工具
 │   │   │   └── MainActivity.kt   # 主 Activity
 │   │   └── res/                  # 资源文件
 │   │       ├── layout/           # 布局文件
 │   │       ├── drawable/         # 图标和图片
 │   │       └── values/           # 字符串、颜色、样式等
-│   ├── schemas/                  # Room 数据库 schema
+│   ├── schemas/                  # Room 数据库 schema（当前版本 53）
 │   └── build.gradle.kts          # 应用级构建配置
-├── charts/                       # 图表库模块
-├── keystore/                     # 签名密钥（不提交到 Git）
-│   └── release-key.jks
+├── .github/workflows/            # GitHub Actions 自动测试与 APK 打包
+├── libs/AAChartCore-Kotlin-7.4.0/ # 图表库模块（:charts）
+├── keystore/                     # 签名密钥（已加入 .gitignore，不提交）
 ├── version.json                  # 自动更新配置
 ├── gradle.properties             # Gradle 配置
 ├── settings.gradle.kts           # 项目设置
@@ -207,47 +210,77 @@ ItemManagement/
    cd ItemManagement
    ```
 
-3. **配置高德地图 API Key**
+3. **配置高德地图 API Key 与签名信息（本地 `local.properties`）**
    - 访问 [高德开放平台](https://lbs.amap.com/) 申请 API Key
-   - 在 `app/build.gradle.kts` 中替换 `AMAP_KEY`
-   ```kotlin
-   manifestPlaceholders["AMAP_KEY"] = "YOUR_AMAP_KEY_HERE"
+   - 在项目根目录的 `local.properties`（已被 `.gitignore` 忽略）中添加：
+   ```properties
+   AMAP_KEY_DEBUG=YOUR_AMAP_DEBUG_KEY
+   AMAP_KEY_RELEASE=YOUR_AMAP_RELEASE_KEY
+   # 如需本地打 Release 签名包，补充以下 4 项：
+   RELEASE_STORE_FILE=keystore/release-key.jks
+   RELEASE_STORE_PASSWORD=YOUR_STORE_PASSWORD
+   RELEASE_KEY_ALIAS=YOUR_KEY_ALIAS
+   RELEASE_KEY_PASSWORD=YOUR_KEY_PASSWORD
    ```
 
-4. **运行项目**
+4. **运行测试与编译**
    ```bash
-   ./gradlew assembleDebug
+   ./gradlew :app:testDebugUnitTest :app:assembleDebug
    # 或直接在 Android Studio 中运行
    ```
 
-### 编译打包
+### 编译打包与 GitHub Actions CI/CD
 
 #### Debug 版本
 ```bash
-./gradlew assembleDebug
+./gradlew :app:assembleDebug
 # 输出: app/build/outputs/apk/debug/app-debug.apk
 ```
 
 #### Release 版本
 ```bash
-./gradlew assembleRelease
-# 输出: app/release/app-release.apk
+./gradlew :app:assembleRelease
+# 输出: app/build/outputs/apk/release/app-release.apk
 ```
 
-> **注意**：Release 版本需要配置签名密钥，详见 [发布指南.md](发布指南.md)
+#### 云端自动打包（GitHub Actions）
+- 工作流配置见 `.github/workflows/android-build.yml`
+- 推送到 `master` 或手动触发 `workflow_dispatch` 时自动运行单元测试并构建 APK 产物
+- 推送 `v*` 版本 Tag（如 `v1.0.3`）且仓库已配置签名 Secrets 时，自动创建 GitHub Release 并附带签名版 Release APK
+
+> **注意**：Release 签名密钥与 Secrets 配置详见 [发布指南.md](发布指南.md)
 
 ### 数据库迁移
 
-项目使用 Room 数据库，当前版本：**49**
+项目使用 Room 数据库，当前版本：**53**
 
 数据库 schema 文件存储在 `app/schemas/` 目录，每次数据库结构变更需要：
 1. 更新 `AppDatabase.kt` 中的 `version` 号
-2. 添加 `Migration` 类
-3. 运行测试确保迁移成功
+2. 添加对应 `Migration`（已禁用 `fallbackToDestructiveMigration()`，避免误清用户数据）
+3. 运行测试确保迁移与转换器正常
 
 ---
 
 ## 📝 版本历史
+
+### v1.0.3 (2026-12) - 安全加固、稳定性与工程化升级
+
+**安全与架构**
+- 🛡️ 剥离明文签名密码与高德 Key 至 `local.properties` / 环境变量，补全 `.gitignore`
+- 🔒 移除生产环境 `fallbackToDestructiveMigration()`，回收站全量操作纳入 Room 事务
+- 🧪 隔离生产环境的测试数据生成入口（仅 `BuildConfig.DEBUG` 可用），新增核心单元测试
+
+**功能与性能**
+- ⏰ 接入 `WorkManager` 实现周期性后台提醒调度，补全 Android 13+ `POST_NOTIFICATIONS` 权限校验
+- ⚡ 消除前后端主线程 `runBlocking` 与全表扫描 `borrows`，优化统计分析与列表流畅度
+- 🐛 修复拍照 `FileProvider` authority 不一致、转入库崩溃、在线更新日志解析与 CSV 导出中文乱码（UTF-8 BOM）
+- 🤖 接入 GitHub Actions 自动测试与 APK 打包工作流
+
+### v1.0.2 - 交互体验与多媒体升级
+
+- ✨ 全屏查看图片支持长按保存到相册，添加/编辑物品支持图片拖动排序
+- 🎨 Apple 风格底部菜单与 M3 深色模式主题适配优化
+- 🐛 修复地图查看/选点返回闪退、日历事件记录与模板字段选择问题
 
 ### v1.0.1 (2025-11-15) - 重大功能更新
 
@@ -347,27 +380,14 @@ SOFTWARE.
 - [Material Design 3](https://m3.material.io/) - 现代化 UI 设计规范
 - [高德地图](https://lbs.amap.com/) - 地图和定位服务
 - [Glide](https://github.com/bumptech/glide) - 高效的图片加载库
-- [MPAndroidChart](https://github.com/PhilJay/MPAndroidChart) - 强大的图表库
-- [GitHub](https://github.com/) - 代码托管和自动更新服务
+- [AAChartCore-Kotlin](https://github.com/AAChartModel/AAChartCore-Kotlin) - 数据可视化图表库
+- [GitHub](https://github.com/) - 代码托管、Actions 打包和自动更新服务
 
 ---
 
 ## 📸 应用截图
 
-### 主界面
-![主界面](screenshots/home.png)
-
-### 物品详情
-![物品详情](screenshots/detail.png)
-
-### 地图选点
-![地图选点](screenshots/map.png)
-
-### 购物清单
-![购物清单](screenshots/shopping.png)
-
-### 数据分析
-![数据分析](screenshots/analysis.png)
+> 截图规范与占位说明见 [screenshots/README.md](screenshots/README.md)，欢迎在 `screenshots/` 目录补充真机截图后展示于此。
 
 ---
 
